@@ -2652,6 +2652,35 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       onAutoGroup={isCreator && currentPhase === "group" ? () => void autoGroupCards() : undefined}
       isAutoGrouping={isAutoGrouping}
       onOpenDiscussStage={currentPhase === "discuss" && !discussStageOpen ? () => setDiscussStageOpen(true) : undefined}
+      stage={
+        discussStageOpen && currentPhase === "discuss" ? (
+        <DiscussStage
+          columns={columns}
+          groups={cardGroups.filter((g) => !isTrollGroup(g))}
+          cards={visibleCards.filter((c) => {
+            const grp = c.group_id ? cardGroups.find((g) => g.id === c.group_id) : null;
+            return !grp || !isTrollGroup(grp);
+          })}
+          participants={participants}
+          onlineParticipants={onlineParticipants}
+          actionItems={actionItems}
+          reactions={reactions}
+          isFacilitator={isCreator}
+          focusId={discussFocusId}
+          onFocus={focusDiscussItem}
+          onAddActionItem={addActionItem}
+          onUpdateActionItem={updateActionItem}
+          onDeleteActionItem={deleteActionItem}
+          onReactCard={reactToCard}
+          onReactGroup={reactToGroup}
+          currentParticipantId={participant.id}
+          onAdvancePhase={() => {
+            void advancePhase();
+          }}
+          onClose={() => setDiscussStageOpen(false)}
+        />
+        ) : undefined
+      }
     >
       {room.timer_status === "ended" && currentPhase === "reflect" ? (
         <div className="fixed left-1/2 top-5 z-30 -translate-x-1/2 rounded-full bg-[#c05f5f] px-4 py-2 text-sm font-medium text-white shadow-[0_14px_30px_-22px_rgba(192,95,95,0.54)]">
@@ -2710,7 +2739,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
           }}
         />
       ) : null}
-      {currentPhase === "actions" ? (
+      {discussStageOpen && currentPhase === "discuss" ? null : currentPhase === "actions" ? (
         <ActionsReview
           room={room}
           reactions={reactions}
@@ -2763,33 +2792,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         onClose={() => setSelectedCard(null)}
         onAddComment={addComment}
       />
-      {discussStageOpen && currentPhase === "discuss" ? (
-        <DiscussStage
-          columns={columns}
-          groups={cardGroups.filter((g) => !isTrollGroup(g))}
-          cards={visibleCards.filter((c) => {
-            const grp = c.group_id ? cardGroups.find((g) => g.id === c.group_id) : null;
-            return !grp || !isTrollGroup(grp);
-          })}
-          participants={participants}
-          actionItems={actionItems}
-          reactions={reactions}
-          isFacilitator={isCreator}
-          focusId={discussFocusId}
-          onFocus={focusDiscussItem}
-          onAddActionItem={addActionItem}
-          onUpdateActionItem={updateActionItem}
-          onDeleteActionItem={deleteActionItem}
-          onReactCard={reactToCard}
-          onReactGroup={reactToGroup}
-          currentParticipantId={participant.id}
-          onAdvancePhase={() => {
-            void advancePhase();
-          }}
-          onClose={() => setDiscussStageOpen(false)}
-        />
-      ) : null}
-
       <ExportSummaryModal
         open={showSummary}
         room={room}

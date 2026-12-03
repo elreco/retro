@@ -31,6 +31,8 @@ type RetroLayoutProps = {
   onAutoGroup?: () => void;
   isAutoGrouping: boolean;
   onOpenDiscussStage?: () => void;
+  /** Takes over the whole area next to the sidebar (phase header and bottom bar included). */
+  stage?: ReactNode;
   children: ReactNode;
 };
 
@@ -56,6 +58,7 @@ export function RetroLayout({
   onAutoGroup,
   isAutoGrouping,
   onOpenDiscussStage,
+  stage,
   children
 }: RetroLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -106,6 +109,13 @@ export function RetroLayout({
         onExitHome={onExitHome}
       />
       <SidebarUiProvider collapsed={sidebarCollapsed}>
+        {stage ? (
+          <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {stage}
+            {/* Overlays (toasts, modals) still live in children. */}
+            {children}
+          </section>
+        ) : (
         <section ref={mainContentRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-5 lg:pt-7">
           <div className="shrink-0 px-5 sm:px-7 lg:px-10">
             <PhaseHeader
@@ -144,6 +154,7 @@ export function RetroLayout({
             liveCursorsEnabled={liveCursorsEnabled}
           />
         </section>
+        )}
       </SidebarUiProvider>
     </main>
   );

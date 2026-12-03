@@ -5,7 +5,7 @@ import { ArrowRight, Check, ChevronLeft, ChevronRight, ClipboardCheck, LayoutGri
 import { CardTypeChip } from "@/components/retro/CardTypeChip";
 import { CardInteractionBar, GroupInteractionBar } from "@/components/retro/GroupInteractionBar";
 import { PersonAvatar } from "@/components/retro/PersonAvatar";
-import type { ActionItem, CardGroup, Participant, Reaction, RetroCard, RetroColumn } from "@/lib/retro/types";
+import type { ActionItem, CardGroup, Participant, PresenceParticipant, Reaction, RetroCard, RetroColumn } from "@/lib/retro/types";
 import { columnAccent } from "@/lib/retro/templates";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,7 @@ type DiscussStageProps = {
   groups: CardGroup[];
   cards: RetroCard[];
   participants: Participant[];
+  onlineParticipants: PresenceParticipant[];
   actionItems: ActionItem[];
   reactions: Reaction[];
   isFacilitator: boolean;
@@ -86,6 +87,7 @@ export function DiscussStage({
   groups,
   cards,
   participants,
+  onlineParticipants,
   actionItems,
   reactions,
   isFacilitator,
@@ -149,10 +151,10 @@ export function DiscussStage({
   }, [goTo, onClose, shownIndex]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col px-5 pb-2 text-slate-950 sm:px-7 lg:px-10">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2rem] border border-[#ded8e8]/80 bg-white/70 shadow-[0_22px_58px_-40px_rgba(49,46,78,0.3)] backdrop-blur-xl">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#ded8e8]/80 px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[#f6f3ed] text-slate-950">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#ded8e8]/80 bg-white/80 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="text-xl font-extrabold tracking-[-0.03em] sm:text-2xl">Discuss</h1>
           {topics.length > 0 ? (
             <span className="rounded-full bg-[#f1eef6] px-3 py-1 text-xs font-extrabold tabular-nums text-[#4f4974]">
               Topic {shownIndex + 1} / {topics.length}
@@ -161,6 +163,17 @@ export function DiscussStage({
           <LiveBadge isFacilitator={isFacilitator} isPeeking={isPeeking} onBackToLive={() => setPeekId(null)} />
         </div>
         <div className="flex items-center gap-2">
+          <div className="hidden items-center -space-x-1.5 sm:flex" aria-label={`${onlineParticipants.length} online`}>
+            {onlineParticipants.slice(0, 8).map((presence) => (
+              <PersonAvatar
+                key={presence.participant_id}
+                name={presence.name}
+                color={presence.avatar_color}
+                size="sm"
+                className="ring-2 ring-white"
+              />
+            ))}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -170,7 +183,7 @@ export function DiscussStage({
             <span className="hidden sm:inline">View board</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {current === null ? (
         <div className="grid flex-1 place-items-center p-6 text-center">
@@ -194,7 +207,7 @@ export function DiscussStage({
           />
 
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12">
               <TopicFocus
                 key={current.id}
                 topic={current}
@@ -215,7 +228,7 @@ export function DiscussStage({
               />
             </div>
 
-            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#ded8e8]/80 px-4 py-3 sm:px-6">
+            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#ded8e8]/80 bg-white/80 px-4 py-3 backdrop-blur-xl sm:px-8">
               <button
                 type="button"
                 onClick={() => goTo(shownIndex - 1)}
@@ -252,7 +265,6 @@ export function DiscussStage({
           </main>
         </div>
       )}
-      </div>
     </div>
   );
 }
@@ -311,7 +323,7 @@ function TopicAgenda({
   return (
     <nav
       aria-label="Topics"
-      className="hidden w-72 shrink-0 flex-col border-r border-[#ded8e8]/80 bg-white/50 lg:flex xl:w-80"
+      className="hidden w-80 shrink-0 flex-col border-r border-[#ded8e8]/80 bg-white/60 lg:flex xl:w-96"
     >
       <p className="px-5 pb-2 pt-5 text-xs font-extrabold uppercase tracking-[0.16em] text-[#6d668f]">Agenda</p>
       <ol className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 pb-5">
