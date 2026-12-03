@@ -28,9 +28,9 @@ const SIDEBAR_STEPS: Array<{ id: SidebarStepId; label: string; status: string }>
   { id: "actions", label: "Actions", status: "Owners & next steps" }
 ];
 
-const HEADER_BLOCK = "max-h-[76px] min-h-[76px] overflow-hidden";
-const USER_ROW = "min-h-[56px] h-[56px]";
-const STEP_ROW = "min-h-[56px]";
+const HEADER_BLOCK = "h-[58px] overflow-hidden";
+const USER_ROW = "h-[52px]";
+const STEP_ROW = "min-h-[44px]";
 const MEETING_CARD = "min-h-[5.5rem]";
 
 /** Collapsed rail width — CSS var for any consumers. */
@@ -80,7 +80,10 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
         role="region"
         aria-label="Retrospective sidebar content"
         tabIndex={0}
-        className="mt-14 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8c83ad]"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8c83ad]",
+          collapsed ? "mt-14" : "mt-0.5"
+        )}
       >
         <div className={cn("flex shrink-0 items-start pr-10", HEADER_BLOCK)}>
           <div className="min-w-0 flex-1 overflow-hidden">
@@ -94,7 +97,7 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
             </p>
             <h1
               className={cn(
-                "mt-2 line-clamp-2 min-h-[2.75rem] text-xl font-bold leading-[1.1] tracking-[-0.04em] text-slate-950 transition-[max-width,opacity] duration-200 ease-out motion-reduce:transition-none",
+                "mt-1.5 line-clamp-2 text-lg font-bold leading-[1.15] tracking-[-0.04em] text-slate-950 transition-[max-width,opacity] duration-200 ease-out motion-reduce:transition-none",
                 clip
               )}
             >
@@ -105,7 +108,7 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
 
         <div
           className={cn(
-            "mt-4 flex shrink-0 items-center gap-2.5 rounded-2xl border border-[#ded8e8]/90 bg-white/68 p-2.5 shadow-sm",
+            "mt-2 flex shrink-0 items-center gap-2.5 rounded-2xl border border-[#ded8e8]/90 bg-white/68 p-2 shadow-sm",
             USER_ROW,
             collapsed ? "justify-center border-transparent bg-transparent shadow-none" : "justify-start"
           )}
@@ -130,10 +133,10 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
           </div>
         </div>
 
-        <nav className={cn("min-h-0 shrink-0 overflow-x-hidden", discuss ? "mt-4" : "mt-6")} aria-label="Retro progress">
+        <nav className="mt-4 min-h-0 shrink-0 overflow-x-hidden" aria-label="Retro progress">
           <p
             className={cn(
-              "mb-2 h-4 overflow-hidden px-1 text-[10px] font-bold uppercase leading-4 tracking-[0.22em] text-[#9a94ad] transition-[max-width,opacity] duration-200 ease-out motion-reduce:transition-none",
+              "mb-1.5 h-4 overflow-hidden px-1 text-[10px] font-bold uppercase leading-4 tracking-[0.22em] text-[#9a94ad] transition-[max-width,opacity] duration-200 ease-out motion-reduce:transition-none",
               clip
             )}
           >
@@ -141,7 +144,7 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
           </p>
           <ol
             className={cn(
-              "flex flex-col gap-1 rounded-[1.35rem] border border-[#ded8e8]/80 bg-white/54 p-2.5 shadow-sm",
+              "flex flex-col gap-0.5 rounded-[1.35rem] border border-[#ded8e8]/80 bg-white/54 p-1.5 shadow-sm",
               collapsed && "items-center border-transparent bg-transparent shadow-none"
             )}
           >
@@ -155,7 +158,7 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
                   {index < SIDEBAR_STEPS.length - 1 ? (
                     <span
                       className={cn(
-                        "absolute top-[2.875rem] z-0 h-5 w-px rounded-full transition-colors duration-200 ease-out motion-reduce:transition-none",
+                        "absolute top-[36px] z-0 h-[18px] w-px rounded-full transition-colors duration-200 ease-out motion-reduce:transition-none",
                         collapsed ? "left-1/2 -translate-x-1/2" : "left-[22px]",
                         complete ? "bg-[#bcb5ce]" : "bg-[#e5e0ec]"
                       )}
@@ -163,8 +166,8 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
                   ) : null}
                   <div
                     className={cn(
-                      "relative z-10 flex h-full min-h-[56px] w-full cursor-default items-center rounded-2xl text-left transition-colors",
-                      collapsed ? "justify-center gap-0 px-0 py-0" : "gap-3 px-2.5 py-2.5 justify-start",
+                      "relative z-10 flex h-full min-h-[44px] w-full cursor-default items-center rounded-2xl text-left transition-colors",
+                      collapsed ? "justify-center gap-0 px-0 py-0" : "gap-3 px-2.5 py-1.5 justify-start",
                       !collapsed && active && "bg-[#343052] text-white shadow-[0_16px_34px_-24px_rgba(52,48,82,0.72)]",
                       collapsed &&
                         active &&
@@ -209,7 +212,7 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
           </ol>
         </nav>
 
-        <div className={cn("shrink-0 space-y-1.5 overflow-x-hidden", discuss ? "mt-4" : "mt-5")}>
+        <div className="mt-4 shrink-0 space-y-1.5 overflow-x-hidden">
           <p
             className={cn(
               "h-4 overflow-hidden px-1 text-[10px] font-bold uppercase leading-4 tracking-[0.22em] text-[#9a94ad] transition-[max-width,opacity] duration-200 ease-out motion-reduce:transition-none",
