@@ -10,7 +10,7 @@ import { BRAND_ASSETS } from "@/lib/brand";
 import { DEFAULT_TEMPLATE, RETRO_TEMPLATES, findTemplate } from "@/lib/retro/templates";
 import { hasSupabaseEnv, supabase } from "@/lib/supabase/client";
 import { setFacilitatorClaim } from "@/lib/retro/facilitator-claim";
-import { cn, randomRoomSlug } from "@/lib/utils";
+import { cn, isoWeekNumber, randomRoomSlug } from "@/lib/utils";
 
 export default function RetroAppPage() {
   const router = useRouter();
@@ -20,6 +20,8 @@ export default function RetroAppPage() {
   const [templateSlug, setTemplateSlug] = useState(DEFAULT_TEMPLATE.slug);
 
   useEffect(() => {
+    // Set after mount so the prerendered page never bakes in the build week.
+    setName((current) => current || `Week ${isoWeekNumber(new Date())} retrospective`);
     const requested = new URLSearchParams(window.location.search).get("template");
     if (requested) {
       setTemplateSlug(findTemplate(requested).slug);
