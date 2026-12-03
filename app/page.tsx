@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: `%s | ${PRODUCT_NAME}`
   },
   description:
-    "Run engaging sprint retrospectives in seconds. Free forever retrospective tool for Scrum, agile, and remote teams—no signup, realtime board, voting, and action items.",
+    "Run engaging sprint retrospectives in seconds. Free forever retrospective tool for Scrum, agile, and remote teams—no signup, realtime board, ten retro formats, and action items.",
   keywords: [
     "free retrospective tool",
     "sprint retrospective",
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Free Sprint Retrospective Tool for Agile Teams",
     description:
-      "The fastest free retrospective tool for modern agile teams. Realtime board, voting, reactions, action items.",
+      "The fastest free retrospective tool for modern agile teams. Realtime board, retro formats, reactions, action items.",
     images: [BRAND_ASSETS.ogImage]
   },
   robots: {
@@ -85,7 +85,7 @@ const jsonLd = {
         priceCurrency: "USD"
       },
       description:
-        "Free sprint retrospective tool with realtime collaboration, voting, reactions, grouping, and action items for remote agile teams."
+        "Free sprint retrospective tool with realtime collaboration, retro formats, reactions, grouping, and action items for remote agile teams."
     },
     {
       "@type": "Organization",

@@ -191,7 +191,7 @@ export default async function TemplateDetailPage({ params }: { params: Promise<{
                 : `paraboll.online is free with no signup. Facilitate any retro format with your team in seconds.`}
             </p>
             <Link
-              href="/retro"
+              href={`/retro?template=${template.slug}`}
               className="mt-6 inline-flex items-center gap-2 rounded-2xl border border-[#FFBFA8] bg-[#FFBFA8] px-6 py-3.5 font-semibold text-[#3d4038] transition hover:bg-white"
             >
               Start free retro

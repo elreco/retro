@@ -166,7 +166,6 @@ function ActionExportCard({
     : sourceCard
       ? formatReactions(reactions.filter((reaction) => reaction.card_id === sourceCard.id))
       : "";
-  const voteLabel = sourceGroup ? sourceGroup.vote_count : sourceCard?.vote_count;
   const sourceLabel = sourceGroup
     ? `Group: ${sourceGroup.title}`
     : sourceCard
@@ -183,7 +182,6 @@ function ActionExportCard({
       </div>
       <dl className="mt-3 space-y-1.5 text-xs font-semibold text-slate-500">
         <div>Assignee: {assignee?.name ?? "Unassigned"}</div>
-        {voteLabel != null ? <div>Votes: {voteLabel}</div> : null}
         <div>Source: {sourceLabel}</div>
         {reactionLabel ? <div>Reactions: {reactionLabel}</div> : null}
         {item.notes ? <div>Notes: {item.notes}</div> : null}
@@ -226,7 +224,6 @@ function buildMarkdownSummary({
       const sourceCard = item.card_id ? cards.find((card) => card.id === item.card_id) : null;
       const sourceGroup = item.group_id ? cardGroups.find((group) => group.id === item.group_id) : null;
       const sourceComments = sourceCard ? comments.filter((comment) => comment.card_id === sourceCard.id) : [];
-      const voteCount = sourceGroup?.vote_count ?? sourceCard?.vote_count ?? 0;
       const reactionSource = sourceGroup
         ? reactions.filter((reaction) => reaction.group_id === sourceGroup.id)
         : sourceCard
@@ -235,7 +232,6 @@ function buildMarkdownSummary({
       lines.push(`### ${index + 1}. ${item.title}`, "");
       lines.push(`- Assignee: ${assignee?.name ?? "Unassigned"}`);
       lines.push(`- Status: ${item.status === "done" ? "Done" : "Todo"}`);
-      lines.push(`- Votes: ${voteCount}`);
       lines.push(
         `- Source: ${
           sourceGroup
@@ -260,7 +256,7 @@ function buildMarkdownSummary({
 }
 
 function sourceDescription(card: RetroCard, columns: RetroColumn[], cardGroups: CardGroup[]) {
-  const column = columns.find((candidate) => candidate.id === card.column_id);
+  const column = columns.find((candidate) => candidate.id === (card.origin_column_id ?? card.column_id));
   const group = card.group_id ? cardGroups.find((candidate) => candidate.id === card.group_id) : null;
   return [column?.title, group ? `Group: ${group.title}` : null].filter(Boolean).join(" / ") || "Unknown";
 }

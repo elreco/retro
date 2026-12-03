@@ -2,17 +2,11 @@
 
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronUp, SmilePlus } from "lucide-react";
+import { SmilePlus } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { CardGroup, MeetingPhase, Reaction, RetroCard, Vote } from "@/lib/retro/types";
+import type { CardGroup, Reaction, RetroCard } from "@/lib/retro/types";
 import { SUGGESTED_EMOJIS } from "@/lib/retro/types";
-import {
-  getGroupVoteEligibility,
-  reactionTargetsCard,
-  reactionTargetsGroup,
-  voteTargetsCard,
-  voteTargetsGroup
-} from "@/lib/retro/vote-reaction-target";
+import { reactionTargetsCard, reactionTargetsGroup } from "@/lib/retro/reaction-target";
 import { cn } from "@/lib/utils";
 
 const MAX_VISIBLE_REACTIONS = 4;
@@ -25,42 +19,14 @@ type ReactionChip = {
   active: boolean;
 };
 
-type VoteEligibility = {
-  currentUserVote?: Vote;
-  canAddVote: boolean;
-  remainingVotes: number;
-};
-
-type VoteReactionInteractionBarProps = {
-  targetId: string;
-  voteCount: number;
-  targetLabel: "card" | "group";
-  phase: MeetingPhase;
-  votes: Vote[];
+type ReactionInteractionBarProps = {
   reactions: Reaction[];
   currentParticipantId: string;
-  voteLimit: number;
-  voteTargets: (vote: Vote) => boolean;
   reactionTargets: (reaction: Reaction) => boolean;
-  voteEligibility?: VoteEligibility;
-  onVote: () => void;
   onReact: (emoji: string) => void;
 };
 
-export function VoteReactionInteractionBar({
-  voteCount,
-  targetLabel,
-  phase,
-  votes,
-  reactions,
-  currentParticipantId,
-  voteLimit,
-  voteTargets,
-  reactionTargets,
-  voteEligibility,
-  onVote,
-  onReact
-}: VoteReactionInteractionBarProps) {
+export function ReactionInteractionBar({ reactions, currentParticipantId, reactionTargets, onReact }: ReactionInteractionBarProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [pickerStyle, setPickerStyle] = useState<CSSProperties | null>(null);
@@ -69,18 +35,6 @@ export function VoteReactionInteractionBar({
   const overflowRef = useRef<HTMLButtonElement | null>(null);
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const overflowPanelRef = useRef<HTMLDivElement | null>(null);
-
-  const defaultEligibility = useMemo(() => {
-    const currentUserVote = votes.find((vote) => voteTargets(vote) && vote.participant_id === currentParticipantId);
-    const usedVotes = votes.filter((vote) => vote.participant_id === currentParticipantId).length;
-    const remainingVotes = Math.max(0, voteLimit - usedVotes);
-    const canAddVote = Boolean(currentUserVote) || usedVotes < voteLimit;
-    return { currentUserVote, canAddVote, remainingVotes };
-  }, [currentParticipantId, voteLimit, voteTargets, votes]);
-
-  const currentUserVote = voteEligibility?.currentUserVote ?? defaultEligibility.currentUserVote;
-  const canAddVote = voteEligibility?.canAddVote ?? defaultEligibility.canAddVote;
-  const remainingVotes = voteEligibility?.remainingVotes ?? defaultEligibility.remainingVotes;
 
   const reactionChips = useMemo<ReactionChip[]>(() => {
     return SUGGESTED_EMOJIS.map((emoji) => ({
@@ -229,28 +183,6 @@ export function VoteReactionInteractionBar({
       {pickerPortal}
       {overflowPortal}
 
-      <button
-        type="button"
-        disabled={!canAddVote}
-        title={canAddVote ? `${remainingVotes} vote${remainingVotes === 1 ? "" : "s"} left` : "Vote limit reached"}
-        onClick={(e) => {
-          e.stopPropagation();
-          onVote();
-        }}
-        className={cn(
-          "inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-[11px] font-semibold tabular-nums transition",
-          currentUserVote ? "bg-[#343052] text-white" : "text-[#6d668f] hover:bg-[#f4f2f8]",
-          !canAddVote && "cursor-not-allowed opacity-40"
-        )}
-        aria-pressed={Boolean(currentUserVote)}
-        aria-label={
-          currentUserVote ? `Remove vote (${voteCount})` : `Vote for ${targetLabel} (${voteCount})`
-        }
-      >
-        <ChevronUp className={cn("h-3.5 w-3.5", currentUserVote && "stroke-[2.5]")} strokeWidth={currentUserVote ? 2.5 : 2} />
-        <span>{voteCount}</span>
-      </button>
-
       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {visibleChips.map((chip) => (
           <ReactionChipButton key={chip.emoji} chip={chip} onToggle={() => toggleReaction(chip.emoji)} />
@@ -296,55 +228,23 @@ export function VoteReactionInteractionBar({
         </button>
       </div>
 
-      {phase === "vote" && voteCount > 0 && !currentUserVote ? (
-        <span className="sr-only">Top voted in vote phase</span>
-      ) : null}
     </footer>
   );
 }
 
 type GroupInteractionBarProps = {
   group: CardGroup;
-  groupCardIds: readonly string[];
-  phase: MeetingPhase;
-  votes: Vote[];
   reactions: Reaction[];
   currentParticipantId: string;
-  voteLimit: number;
-  onVoteGroup: (group: CardGroup) => void;
   onReactGroup: (group: CardGroup, emoji: string) => void;
 };
 
-export function GroupInteractionBar({
-  group,
-  groupCardIds,
-  phase,
-  votes,
-  reactions,
-  currentParticipantId,
-  voteLimit,
-  onVoteGroup,
-  onReactGroup
-}: GroupInteractionBarProps) {
-  const voteEligibility = useMemo(
-    () => getGroupVoteEligibility(votes, group.id, groupCardIds, currentParticipantId, voteLimit),
-    [currentParticipantId, group.id, groupCardIds, voteLimit, votes]
-  );
-
+export function GroupInteractionBar({ group, reactions, currentParticipantId, onReactGroup }: GroupInteractionBarProps) {
   return (
-    <VoteReactionInteractionBar
-      targetId={group.id}
-      voteCount={group.vote_count}
-      targetLabel="group"
-      phase={phase}
-      votes={votes}
+    <ReactionInteractionBar
       reactions={reactions}
       currentParticipantId={currentParticipantId}
-      voteLimit={voteLimit}
-      voteTargets={(vote) => voteTargetsGroup(vote, group.id)}
       reactionTargets={(reaction) => reactionTargetsGroup(reaction, group.id)}
-      voteEligibility={voteEligibility}
-      onVote={() => onVoteGroup(group)}
       onReact={(emoji) => onReactGroup(group, emoji)}
     />
   );
@@ -352,38 +252,17 @@ export function GroupInteractionBar({
 
 type CardInteractionBarProps = {
   card: RetroCard;
-  phase: MeetingPhase;
-  votes: Vote[];
   reactions: Reaction[];
   currentParticipantId: string;
-  voteLimit: number;
-  onVoteCard: (card: RetroCard) => void;
   onReact: (card: RetroCard, emoji: string) => void;
 };
 
-export function CardInteractionBar({
-  card,
-  phase,
-  votes,
-  reactions,
-  currentParticipantId,
-  voteLimit,
-  onVoteCard,
-  onReact
-}: CardInteractionBarProps) {
+export function CardInteractionBar({ card, reactions, currentParticipantId, onReact }: CardInteractionBarProps) {
   return (
-    <VoteReactionInteractionBar
-      targetId={card.id}
-      voteCount={card.vote_count}
-      targetLabel="card"
-      phase={phase}
-      votes={votes}
+    <ReactionInteractionBar
       reactions={reactions}
       currentParticipantId={currentParticipantId}
-      voteLimit={voteLimit}
-      voteTargets={(vote) => voteTargetsCard(vote, card.id)}
       reactionTargets={(reaction) => reactionTargetsCard(reaction, card.id)}
-      onVote={() => onVoteCard(card)}
       onReact={(emoji) => onReact(card, emoji)}
     />
   );

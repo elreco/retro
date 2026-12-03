@@ -1,5 +1,5 @@
-export type MeetingPhase = "reflect" | "group" | "vote" | "discuss";
-export type RetroPhase = MeetingPhase | "writing" | "voting" | "discussion" | "finished";
+export type MeetingPhase = "reflect" | "group" | "discuss" | "actions";
+export type RetroPhase = MeetingPhase | "vote" | "writing" | "voting" | "discussion" | "finished";
 export type TimerStatus = "idle" | "running" | "paused" | "ended";
 export type ActionStatus = "todo" | "done";
 export type RoomStatus = "waiting" | "active" | "ended";
@@ -127,13 +127,8 @@ export type RoomSnapshot = {
   actionItems: ActionItem[];
 };
 
-export const DEFAULT_COLUMNS = ["Start", "Stop", "Continue"];
-export const MEETING_PHASES: MeetingPhase[] = ["reflect", "group", "vote", "discuss"];
+export const MEETING_PHASES: MeetingPhase[] = ["reflect", "group", "discuss", "actions"];
 export const SUGGESTED_EMOJIS = ["❤️", "😂", "👀", "🔥", "✅"];
-
-export function getVoteLimit(room: Room) {
-  return room.vote_limit_per_participant ?? room.vote_limit ?? 3;
-}
 
 export function normalizeRoomRow(data: Record<string, unknown>): Room {
   return data as unknown as Room;
@@ -143,20 +138,29 @@ export function normalizePhase(phase: RetroPhase): MeetingPhase {
   if (phase === "writing") {
     return "reflect";
   }
-  if (phase === "voting") {
-    return "vote";
+  // Voting was removed: rooms left in a vote phase resume in Group.
+  if (phase === "vote" || phase === "voting") {
+    return "group";
   }
-  if (phase === "discussion" || phase === "finished") {
+  if (phase === "discussion") {
     return "discuss";
   }
+  if (phase === "finished") {
+    return "actions";
+  }
   return phase;
+}
+
+// The rooms.current_phase check constraint predates the Actions phase, so it is stored as "finished".
+export function toStoredPhase(phase: MeetingPhase): RetroPhase {
+  return phase === "actions" ? "finished" : phase;
 }
 
 export function phaseLabel(phase: MeetingPhase) {
   return {
     reflect: "Reflect",
     group: "Group",
-    vote: "Vote",
-    discuss: "Discuss"
+    discuss: "Discuss",
+    actions: "Actions"
   }[phase];
 }

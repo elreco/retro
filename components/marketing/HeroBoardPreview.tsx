@@ -12,7 +12,7 @@ const COLUMNS = [
 
 const PHASES = [
   { label: "Reflect", progress: 18, tone: "text-[#3f7463] bg-[#B7F0D1]" },
-  { label: "Vote", progress: 58, tone: "text-[#6f7862] bg-[#FFD9C7]" },
+  { label: "Group", progress: 58, tone: "text-[#6f7862] bg-[#FFD9C7]" },
   { label: "Discuss", progress: 100, tone: "text-[#7a6a56] bg-[#FFBFA8]" }
 ] as const;
 

@@ -17,15 +17,15 @@ type RetroSidebarProps = {
   onExitHome: () => void;
 };
 
-type SidebarStepId = "joining" | "reflect" | "group" | "vote" | "discuss";
+type SidebarStepId = "joining" | "reflect" | "group" | "discuss" | "actions";
 type StepState = "complete" | "active" | "upcoming";
 
 const SIDEBAR_STEPS: Array<{ id: SidebarStepId; label: string; status: string }> = [
   { id: "joining", label: "Joining", status: "Room setup" },
   { id: "reflect", label: "Reflect", status: "Write cards" },
   { id: "group", label: "Group", status: "Cluster themes" },
-  { id: "vote", label: "Vote", status: "Prioritise" },
-  { id: "discuss", label: "Discuss", status: "Decide next steps" }
+  { id: "discuss", label: "Discuss", status: "Talk it through" },
+  { id: "actions", label: "Actions", status: "Owners & next steps" }
 ];
 
 const HEADER_BLOCK = "max-h-[76px] min-h-[76px] overflow-hidden";

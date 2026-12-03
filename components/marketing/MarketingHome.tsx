@@ -177,7 +177,7 @@ export function MarketingHome() {
             <SectionIntro
               eyebrow="See the board"
               title="Your retrospective, live on one collaborative canvas"
-              description="Columns, cards, votes, reactions, and action items—the full retro flow your team runs every sprint."
+              description="Formats, cards, grouping, reactions, and action items—the full retro flow your team runs every sprint."
             />
             <div className="mt-10 max-w-4xl mx-auto">
               <ProductPreview variant="showcase" />

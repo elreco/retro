@@ -132,7 +132,7 @@ export function ProductPreview({ variant = "hero", className }: ProductPreviewPr
           </div>
 
           <p className="mt-5 border-t border-[#B7F0D1]/80 pt-4 text-center text-[11px] font-medium text-[#5f8a74]">
-            Votes · reactions · action items — one calm board
+            Groups · reactions · action items — one calm board
           </p>
         </div>
       </div>

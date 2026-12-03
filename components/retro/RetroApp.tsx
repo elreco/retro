@@ -9,7 +9,8 @@ import { AppToast, RetroNoticeToast } from "@/components/retro/AppToast";
 import { CommentDrawer } from "@/components/retro/CommentDrawer";
 import { ConfirmModal } from "@/components/retro/ConfirmModal";
 import { EvilEye } from "@/components/retro/EvilEye";
-import { DiscussCarousel } from "@/components/retro/DiscussCarousel";
+import { ActionsReview } from "@/components/retro/ActionsReview";
+import { DiscussStage } from "@/components/retro/DiscussStage";
 import { ExportSummaryModal } from "@/components/retro/ExportSummaryModal";
 import { GroupBoard } from "@/components/retro/GroupBoard";
 import { RenameGroupModal } from "@/components/retro/RenameGroupModal";
@@ -33,17 +34,11 @@ import type {
   Reaction,
   RetroCard,
   RetroColumn,
-  Room,
-  Vote
+  Room
 } from "@/lib/retro/types";
-import { getVoteLimit, normalizePhase, normalizeRoomRow } from "@/lib/retro/types";
-import {
-  isStrayGroupedCardVote,
-  reactionTargetsCard,
-  reactionTargetsGroup,
-  voteTargetsCard,
-  voteTargetsGroup
-} from "@/lib/retro/vote-reaction-target";
+import { normalizePhase, normalizeRoomRow, toStoredPhase } from "@/lib/retro/types";
+import { reactionTargetsCard, reactionTargetsGroup } from "@/lib/retro/reaction-target";
+import type { AutoGroupCluster } from "@/lib/retro/auto-group";
 import { readLiveCursorsEnabled, writeLiveCursorsEnabled } from "@/lib/retro/live-cursors-preference";
 import { hasSupabaseEnv, supabase } from "@/lib/supabase/client";
 
@@ -118,7 +113,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
   const [columns, setColumns] = useState<RetroColumn[]>([]);
   const [cardGroups, setCardGroups] = useState<CardGroup[]>([]);
   const [cards, setCards] = useState<RetroCard[]>([]);
-  const [votes, setVotes] = useState<Vote[]>([]);
   const [comments, setComments] = useState<CardComment[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
@@ -144,7 +138,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
   const [operationError, setOperationError] = useState("");
   const [remainingSeconds, setRemainingSeconds] = useState(300);
   const [showSummary, setShowSummary] = useState(false);
-  const [showCarousel, setShowCarousel] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [oneMinuteNoticeVisible, setOneMinuteNoticeVisible] = useState(false);
   const [oneMinuteMessenger, setOneMinuteMessenger] = useState<OneMinuteMessenger | null>(null);
@@ -190,7 +183,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       columnsResult,
       cardGroupsResult,
       cardsResult,
-      votesResult,
       commentsResult,
       reactionsResult,
       actionItemsResult
@@ -201,7 +193,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         supabase.from("columns").select("*").eq("room_id", roomId).order("sort_order"),
         supabase.from("card_groups").select("*").eq("room_id", roomId).order("position"),
         supabase.from("cards").select("*").eq("room_id", roomId).order("position"),
-        supabase.from("votes").select("*").eq("room_id", roomId).order("created_at"),
         supabase.from("comments").select("*").eq("room_id", roomId).order("created_at"),
         supabase.from("reactions").select("*").eq("room_id", roomId).order("created_at"),
         supabase.from("action_items").select("*").eq("room_id", roomId).order("position")
@@ -224,7 +215,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       })
     );
     setCards((cardsResult.data ?? []) as RetroCard[]);
-    setVotes((votesResult.data ?? []) as Vote[]);
     setComments((commentsResult.data ?? []) as CardComment[]);
     setReactions((reactionsResult.data ?? []) as Reaction[]);
     setActionItems((actionItemsResult.data ?? []) as ActionItem[]);
@@ -499,19 +489,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
           return existingCard ? currentCards.map((card) => (card.id === nextCard.id ? nextCard : card)) : [...currentCards, nextCard];
         });
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "votes", filter: `room_id=eq.${room.id}` }, (payload) => {
-        if (payload.eventType === "DELETE") {
-          const deletedVote = payload.old as Pick<Vote, "id">;
-          setVotes((currentVotes) => currentVotes.filter((vote) => vote.id !== deletedVote.id));
-          return;
-        }
-
-        const nextVote = payload.new as Vote;
-        setVotes((currentVotes) => {
-          const existingVote = currentVotes.some((vote) => vote.id === nextVote.id);
-          return existingVote ? currentVotes.map((vote) => (vote.id === nextVote.id ? nextVote : vote)) : [...currentVotes, nextVote];
-        });
-      })
       .on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `room_id=eq.${room.id}` }, () => {
         void loadSnapshot(room.id);
       })
@@ -638,6 +615,97 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       setOnlineParticipants([]);
     };
   }, [participant, room?.id]);
+
+  // Discuss is facilitator-led: the facilitator broadcasts the topic in focus and everyone follows it.
+  const [discussFocusId, setDiscussFocusId] = useState<string | null>(null);
+  const [discussStageOpen, setDiscussStageOpen] = useState(true);
+  const discussChannelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
+  const discussFocusRef = useRef<string | null>(null);
+  const isCreatorRef = useRef(isCreator);
+  discussFocusRef.current = discussFocusId;
+  isCreatorRef.current = isCreator;
+
+  useEffect(() => {
+    if (currentPhase === "discuss") {
+      setDiscussStageOpen(true);
+    }
+  }, [currentPhase]);
+
+  useEffect(() => {
+    if (!isCreator || !room?.id) {
+      return;
+    }
+    try {
+      const saved = window.sessionStorage.getItem(`retro-discuss-focus:${room.id}`);
+      if (saved) {
+        setDiscussFocusId(saved);
+      }
+    } catch {
+      // Storage can be unavailable (private mode); the stage then starts on the first topic.
+    }
+  }, [isCreator, room?.id]);
+
+  useEffect(() => {
+    if (!supabase || !room?.id || !participant || currentPhase !== "discuss") {
+      return;
+    }
+
+    const client = supabase;
+    const channel = client.channel(`retro-discuss:${room.id}`);
+    channel
+      .on("broadcast", { event: "focus" }, ({ payload }) => {
+        if (!isCreatorRef.current && typeof payload?.itemId === "string") {
+          setDiscussFocusId(payload.itemId);
+        }
+      })
+      .on("broadcast", { event: "sync-request" }, () => {
+        if (isCreatorRef.current && discussFocusRef.current) {
+          void channel.send({ type: "broadcast", event: "focus", payload: { itemId: discussFocusRef.current } });
+        }
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED" && !isCreatorRef.current) {
+          void channel.send({ type: "broadcast", event: "sync-request", payload: {} });
+        }
+      });
+    discussChannelRef.current = channel;
+
+    return () => {
+      discussChannelRef.current = null;
+      void client.removeChannel(channel);
+    };
+  }, [currentPhase, participant, room?.id]);
+
+  useEffect(() => {
+    if (!isCreator || currentPhase !== "discuss" || !discussFocusId) {
+      return;
+    }
+
+    // Re-broadcast periodically so late joiners and missed messages converge on the same topic.
+    const send = () => {
+      void discussChannelRef.current?.send({ type: "broadcast", event: "focus", payload: { itemId: discussFocusId } });
+    };
+    send();
+    const interval = window.setInterval(send, 5000);
+    return () => window.clearInterval(interval);
+  }, [currentPhase, discussFocusId, isCreator]);
+
+  const focusDiscussItem = useCallback(
+    (itemId: string) => {
+      if (!isCreatorRef.current) {
+        return;
+      }
+      setDiscussFocusId(itemId);
+      try {
+        if (room?.id) {
+          window.sessionStorage.setItem(`retro-discuss-focus:${room.id}`, itemId);
+        }
+      } catch {
+        // Losing the saved focus only matters if the facilitator reloads.
+      }
+    },
+    [room?.id]
+  );
 
   useEffect(() => {
     if (!room) {
@@ -889,18 +957,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     });
   }, [roomSlug, showCursorModeHint]);
 
-  async function updateVoteLimit(limit: number) {
-    if (!isCreator) {
-      return false;
-    }
-
-    const nextLimit = Math.max(0, Math.min(20, Math.trunc(Number.isFinite(limit) ? limit : 3)));
-    return updateRoom({
-      vote_limit: nextLimit,
-      vote_limit_per_participant: nextLimit
-    });
-  }
-
   async function startTimer(durationSeconds?: number) {
     if (!isCreator || !room) {
       return false;
@@ -908,9 +964,11 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
 
     const nextDuration = durationSeconds ?? room.timer_duration_seconds;
     const currentRemaining = getRemainingSeconds(room);
+    // Starting the timer must not pull a Group/Discuss session back to Reflect.
+    const startingRetro = room.status === "waiting";
     return updateRoom({
-      current_phase: "reflect",
-      cards_revealed: false,
+      ...(startingRetro ? { current_phase: "reflect" as const } : {}),
+      cards_revealed: startingRetro || currentPhase === "reflect" ? false : room.cards_revealed,
       timer_duration_seconds: nextDuration,
       timer_status: "running",
       timer_started_at: new Date().toISOString(),
@@ -929,13 +987,28 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       timer_duration_seconds: durationSeconds
     };
 
-    if (room.timer_status !== "running") {
+    if (room.timer_status === "running") {
+      // A new duration while running restarts the countdown, otherwise the change is invisible.
+      patch.timer_started_at = new Date().toISOString();
+      patch.timer_paused_remaining_seconds = durationSeconds;
+    } else {
       patch.timer_status = "idle";
       patch.timer_started_at = null;
       patch.timer_paused_remaining_seconds = durationSeconds;
     }
 
     return updateRoom(patch);
+  }
+
+  async function extendTimer(extraSeconds: number) {
+    if (!isCreator || !room || room.timer_status !== "running") {
+      return false;
+    }
+
+    return updateRoom({
+      timer_started_at: new Date().toISOString(),
+      timer_paused_remaining_seconds: getRemainingSeconds(room) + extraSeconds
+    });
   }
 
   async function stopTimerAndGroup() {
@@ -987,70 +1060,26 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     setCards((prev) => prev.map((c) => (!c.origin_column_id ? { ...c, origin_column_id: c.column_id } : c)));
   }
 
-  async function sortByVotesForDiscuss() {
-    if (!supabase || !room) return;
-    const client = supabase;
-
-    const columnIds = [...new Set(cards.map((c) => c.column_id))];
-    const allGroups = cardGroups;
-
-    for (const columnId of columnIds) {
-      const colGroups = allGroups.filter((g: CardGroup) => g.column_id === columnId).sort((a: CardGroup, b: CardGroup) => b.vote_count - a.vote_count);
-      const colUngrouped = cards.filter((c) => c.column_id === columnId && !c.group_id).sort((a, b) => b.vote_count - a.vote_count);
-
-      const orderedItems: Array<{ type: "group" | "card"; id: string; vote_count: number }> = [
-        ...colGroups.map((g) => ({ type: "group" as const, id: g.id, vote_count: g.vote_count })),
-        ...colUngrouped.map((c) => ({ type: "card" as const, id: c.id, vote_count: c.vote_count })),
-      ].sort((a, b) => b.vote_count - a.vote_count);
-
-      await Promise.all(
-        orderedItems.map((item, index) => {
-          const pos = index * 1000;
-          if (item.type === "group") {
-            return client.from("card_groups").update({ position: pos }).eq("id", item.id);
-          } else {
-            return client.from("cards").update({ position: pos }).eq("id", item.id);
-          }
-        })
-      );
-
-      setCardGroups((prev) =>
-        prev.map((g) => {
-          const idx = orderedItems.findIndex((i) => i.type === "group" && i.id === g.id);
-          return idx >= 0 ? { ...g, position: idx * 1000 } : g;
-        })
-      );
-      setCards((prev) =>
-        prev.map((c) => {
-          const idx = orderedItems.findIndex((i) => i.type === "card" && i.id === c.id);
-          return idx >= 0 ? { ...c, position: idx * 1000 } : c;
-        })
-      );
-    }
-  }
-
   async function advancePhase() {
     if (!isCreator || !room) {
       return false;
     }
 
-    const next: Partial<Record<MeetingPhase, MeetingPhase>> = { reflect: "group", group: "vote", vote: "discuss" };
+    const next: Partial<Record<MeetingPhase, MeetingPhase>> = { reflect: "group", group: "discuss", discuss: "actions" };
     const nextPhase = next[currentPhase];
     if (!nextPhase) return false;
 
-    if (currentPhase === "reflect") {
+    if (currentPhase === "reflect" || currentPhase === "group") {
       await snapshotOriginColumns();
     }
 
-    if (currentPhase === "vote") {
-      await sortByVotesForDiscuss();
-    }
-
     return updateRoom({
-      current_phase: nextPhase,
+      current_phase: toStoredPhase(nextPhase),
       cards_revealed: true,
       status: "active",
-      ...(nextPhase !== "discuss" ? { timer_status: "idle", timer_started_at: null } : {})
+      timer_status: "idle",
+      timer_started_at: null,
+      timer_paused_remaining_seconds: room.timer_duration_seconds
     });
   }
 
@@ -2065,91 +2094,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     }
   }
 
-  async function voteCard(card: RetroCard) {
-    if (!supabase || !room || !participant) {
-      return;
-    }
-
-    if (card.group_id) {
-      const parentGroup = cardGroups.find((group) => group.id === card.group_id);
-      if (parentGroup) {
-        await voteGroup(parentGroup);
-      }
-      return;
-    }
-
-    const client = supabase;
-    const roomId = room.id;
-    const participantId = participant.id;
-    const existingVote = votes.find(
-      (vote) => voteTargetsCard(vote, card.id) && vote.participant_id === participant.id
-    );
-    if (existingVote) {
-      const previousVotes = votes;
-      const previousCards = cards;
-      setVotes((currentVotes) => currentVotes.filter((vote) => vote.id !== existingVote.id));
-      setCards((currentCards) =>
-        currentCards.map((currentCard) =>
-          currentCard.id === card.id ? { ...currentCard, vote_count: Math.max(0, currentCard.vote_count - 1) } : currentCard
-        )
-      );
-
-      try {
-        const { error: deleteError } = await client.from("votes").delete().eq("id", existingVote.id);
-        if (deleteError) {
-          throw deleteError;
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Vote removal failed";
-        showMutationError(`Vote removal failed: ${message}`);
-        setVotes(previousVotes);
-        setCards(previousCards);
-      }
-      return;
-    }
-
-    const usedVotes = votes.filter((vote) => vote.participant_id === participant.id).length;
-    if (usedVotes >= getVoteLimit(room)) {
-      showMutationError("Vote limit reached. Remove one of your votes before adding another.");
-      return;
-    }
-
-    const optimisticVote: Vote = {
-      id: crypto.randomUUID(),
-      room_id: roomId,
-      card_id: card.id,
-      group_id: null,
-      participant_id: participantId,
-      created_at: new Date().toISOString()
-    };
-    const previousVotes = votes;
-    const previousCards = cards;
-    setVotes((currentVotes) => [...currentVotes, optimisticVote]);
-    setCards((currentCards) =>
-      currentCards.map((currentCard) =>
-        currentCard.id === card.id ? { ...currentCard, vote_count: currentCard.vote_count + 1 } : currentCard
-      )
-    );
-
-    try {
-      const { error: insertError } = await client.from("votes").insert({
-        id: optimisticVote.id,
-        room_id: roomId,
-        card_id: card.id,
-        group_id: null,
-        participant_id: participantId
-      });
-      if (insertError) {
-        throw insertError;
-      }
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Vote failed";
-      showMutationError(`Vote failed: ${message}`);
-      setVotes(previousVotes);
-      setCards(previousCards);
-    }
-  }
-
   async function reactToCard(card: RetroCard, emoji: string) {
     if (!supabase || !room || !participant) {
       return;
@@ -2217,132 +2161,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       const message = caughtError instanceof Error ? caughtError.message : "Reaction failed";
       showMutationError(`Reaction failed: ${message}`);
       setReactions(previousReactions);
-    }
-  }
-
-  async function voteGroup(group: CardGroup) {
-    if (!supabase || !room || !participant) {
-      return;
-    }
-
-    const client = supabase;
-    const roomId = room.id;
-    const participantId = participant.id;
-
-    const cardIdsInGroup = new Set(cards.filter((card) => card.group_id === group.id).map((card) => card.id));
-    const participantVotes = votes.filter((vote) => vote.participant_id === participantId);
-    const strayCardVotes = participantVotes.filter((vote) => isStrayGroupedCardVote(vote, cardIdsInGroup));
-    const existingGroupVote = participantVotes.find((vote) => voteTargetsGroup(vote, group.id));
-
-    async function removeStrayCardVotes() {
-      if (strayCardVotes.length === 0) {
-        return true;
-      }
-
-      const strayIds = strayCardVotes.map((vote) => vote.id);
-      const previousVotes = votes;
-      const previousCards = cards;
-      setVotes((currentVotes) => currentVotes.filter((vote) => !strayIds.includes(vote.id)));
-      setCards((currentCards) =>
-        currentCards.map((currentCard) => {
-          if (!cardIdsInGroup.has(currentCard.id)) {
-            return currentCard;
-          }
-          const hadStray = strayCardVotes.some((vote) => vote.card_id === currentCard.id);
-          return hadStray ? { ...currentCard, vote_count: Math.max(0, currentCard.vote_count - 1) } : currentCard;
-        })
-      );
-
-      try {
-        const { error: deleteError } = await client.from("votes").delete().in("id", strayIds);
-        if (deleteError) {
-          throw deleteError;
-        }
-        return true;
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Vote cleanup failed";
-        showMutationError(`Vote failed: ${message}`);
-        setVotes(previousVotes);
-        setCards(previousCards);
-        return false;
-      }
-    }
-
-    if (existingGroupVote) {
-      const previousVotes = votes;
-      const previousGroups = cardGroups;
-      setVotes((currentVotes) => currentVotes.filter((vote) => vote.id !== existingGroupVote.id));
-      setCardGroups((currentGroups) =>
-        currentGroups.map((currentGroup) =>
-          currentGroup.id === group.id
-            ? { ...currentGroup, vote_count: Math.max(0, currentGroup.vote_count - 1) }
-            : currentGroup
-        )
-      );
-
-      try {
-        const { error: deleteError } = await client.from("votes").delete().eq("id", existingGroupVote.id);
-        if (deleteError) {
-          throw deleteError;
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Vote removal failed";
-        showMutationError(`Vote removal failed: ${message}`);
-        setVotes(previousVotes);
-        setCardGroups(previousGroups);
-      }
-      return;
-    }
-
-    if (strayCardVotes.length > 0) {
-      await removeStrayCardVotes();
-      return;
-    }
-
-    const votesAfterStrayCleanup = votes;
-    const usedVotes = participantVotes.filter((vote) => !isStrayGroupedCardVote(vote, cardIdsInGroup)).length;
-    if (usedVotes >= getVoteLimit(room)) {
-      showMutationError("Vote limit reached. Remove one of your votes before adding another.");
-      return;
-    }
-
-    const optimisticVote: Vote = {
-      id: crypto.randomUUID(),
-      room_id: roomId,
-      card_id: null,
-      group_id: group.id,
-      participant_id: participantId,
-      created_at: new Date().toISOString()
-    };
-    const previousVotes = votesAfterStrayCleanup;
-    const previousGroups = cardGroups;
-    setVotes((currentVotes) => [...currentVotes, optimisticVote]);
-    setCardGroups((currentGroups) =>
-      currentGroups.map((currentGroup) =>
-        currentGroup.id === group.id ? { ...currentGroup, vote_count: currentGroup.vote_count + 1 } : currentGroup
-      )
-    );
-
-    try {
-      const { error: insertError } = await client.from("votes").insert({
-        id: optimisticVote.id,
-        room_id: roomId,
-        card_id: null,
-        group_id: group.id,
-        participant_id: participantId
-      });
-      if (insertError) {
-        throw insertError;
-      }
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Vote failed";
-      const hint =
-        message.includes("group_id") || message.includes("votes_target_xor") || message.includes("column")
-          ? " Run the Supabase migration for group votes (supabase/migrations/20260213120000_group_votes_reactions.sql)."
-          : "";
-      showMutationError(`Vote failed: ${message}${hint}`);
-      setVotes(previousVotes);
-      setCardGroups(previousGroups);
     }
   }
 
@@ -2492,6 +2310,146 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     }, "Action item assignment failed");
   }
 
+  const [isAutoGrouping, setIsAutoGrouping] = useState(false);
+
+  async function autoGroupCards() {
+    if (!supabase || !room || !participant || !isCreator || currentPhase !== "group" || isAutoGrouping) {
+      return;
+    }
+
+    const candidates = cards.filter((card) => !card.group_id && card.content.trim());
+    if (candidates.length < 2) {
+      showToast("Not enough ungrouped cards to sort.");
+      return;
+    }
+
+    const client = supabase;
+    const roomId = room.id;
+    const facilitatorName = participant.name;
+    setIsAutoGrouping(true);
+    try {
+      const response = await fetch("/api/auto-group", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cards: candidates.map((card) => ({ id: card.id, text: card.content })) })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const { groups: clusters } = (await response.json()) as { groups: AutoGroupCluster[] };
+      if (clusters.length === 0) {
+        setRetroNoticeBanner({ visible: true, message: "No shared theme found. Group these cards by hand." });
+        return;
+      }
+
+      // Cards may change column when grouped, so keep their original type first.
+      await snapshotOriginColumns();
+      const basePosition = nextPosition();
+      const saved = await performMutation(async () => {
+        for (const [index, cluster] of clusters.entries()) {
+          const clusterCards = candidates.filter((card) => cluster.cardIds.includes(card.id));
+          const columnCounts = new Map<string, number>();
+          for (const card of clusterCards) {
+            columnCounts.set(card.column_id, (columnCounts.get(card.column_id) ?? 0) + 1);
+          }
+          const columnId = [...columnCounts.entries()].sort((first, second) => second[1] - first[1])[0][0];
+          const groupId = crypto.randomUUID();
+
+          const { error: insertError } = await client.from("card_groups").insert({
+            id: groupId,
+            room_id: roomId,
+            column_id: columnId,
+            title: cluster.title,
+            position: basePosition + index,
+            created_by: facilitatorName,
+            vote_count: 0
+          });
+          if (insertError) throw insertError;
+
+          const { error: updateError } = await client
+            .from("cards")
+            .update({ column_id: columnId, group_id: groupId })
+            .in(
+              "id",
+              clusterCards.map((card) => card.id)
+            );
+          if (updateError) throw updateError;
+        }
+      }, "Auto-grouping failed");
+
+      if (saved) {
+        const groupedCount = clusters.reduce((sum, cluster) => sum + cluster.cardIds.length, 0);
+        setRetroNoticeBanner({
+          visible: true,
+          message: `${clusters.length} group${clusters.length === 1 ? "" : "s"} created from ${groupedCount} cards. Adjust by drag and drop.`
+        });
+      }
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : "unknown error";
+      showMutationError(`Auto-grouping failed: ${message}`);
+    } finally {
+      setIsAutoGrouping(false);
+    }
+  }
+
+  async function addActionItem(title: string, source: { cardId?: string; groupId?: string }) {
+    if (!supabase || !room) {
+      return;
+    }
+
+    const client = supabase;
+    const roomId = room.id;
+    const trimmed = title.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const optimisticItem: ActionItem = {
+      id: crypto.randomUUID(),
+      room_id: roomId,
+      card_id: source.cardId ?? null,
+      group_id: source.groupId ?? null,
+      title: trimmed,
+      assignee_participant_id: null,
+      status: "todo",
+      notes: null,
+      position: nextPosition(),
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    setActionItems((currentItems) => [...currentItems, optimisticItem]);
+    await performMutation(async () => {
+      const { error: insertError } = await client.from("action_items").insert({
+        id: optimisticItem.id,
+        room_id: roomId,
+        card_id: optimisticItem.card_id,
+        group_id: optimisticItem.group_id,
+        title: trimmed,
+        status: "todo",
+        notes: null,
+        position: optimisticItem.position
+      });
+      if (insertError) {
+        throw insertError;
+      }
+    }, "Action item creation failed");
+  }
+
+  async function deleteActionItem(item: ActionItem) {
+    if (!supabase || !room) {
+      return;
+    }
+
+    const client = supabase;
+    setActionItems((currentItems) => currentItems.filter((currentItem) => currentItem.id !== item.id));
+    await performMutation(async () => {
+      const { error: deleteError } = await client.from("action_items").delete().eq("id", item.id);
+      if (deleteError) {
+        throw deleteError;
+      }
+    }, "Action item deletion failed");
+  }
+
   async function copyRoomLink() {
     await navigator.clipboard.writeText(window.location.href);
   }
@@ -2602,7 +2560,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
           <p className="mt-3 text-sm leading-6 text-slate-600">
             {claimingFacilitator
               ? "Pick your name. You will become the meeting facilitator, then you can share the clean room URL with everyone else."
-              : "Pick a name or pseudonym. It is stored locally on this device and used for cards, votes, and comments."}
+              : "Pick a name or pseudonym. It is stored locally on this device and used for cards and comments."}
           </p>
 
           {teammateMode ? (
@@ -2670,7 +2628,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       isCreator={isCreator}
       remainingSeconds={remainingSeconds}
       liveCursorsEnabled={liveCursorsLocalEnabled}
-      onVoteLimitChange={updateVoteLimit}
       onSaveTimerDuration={saveTimerDuration}
       onStartTimer={startTimer}
       onStopTimer={() => {
@@ -2685,8 +2642,12 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       onOpenSupport={() => setSupportOpen(true)}
       onExitHome={() => router.push("/")}
       onLiveCursorsToggle={toggleLiveCursorsLocal}
-      onOpenCarousel={currentPhase === "discuss" ? () => setShowCarousel(true) : undefined}
-      votes={votes}
+      onExtendTimer={(seconds) => {
+        void extendTimer(seconds);
+      }}
+      onAutoGroup={isCreator && currentPhase === "group" ? () => void autoGroupCards() : undefined}
+      isAutoGrouping={isAutoGrouping}
+      onOpenDiscussStage={currentPhase === "discuss" && !discussStageOpen ? () => setDiscussStageOpen(true) : undefined}
     >
       {room.timer_status === "ended" && currentPhase === "reflect" ? (
         <div className="fixed left-1/2 top-5 z-30 -translate-x-1/2 rounded-full bg-[#c05f5f] px-4 py-2 text-sm font-medium text-white shadow-[0_14px_30px_-22px_rgba(192,95,95,0.54)]">
@@ -2745,18 +2706,28 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
           }}
         />
       ) : null}
+      {currentPhase === "actions" ? (
+        <ActionsReview
+          columns={columns}
+          cards={cards}
+          cardGroups={cardGroups}
+          participants={participants}
+          actionItems={actionItems}
+          onAddActionItem={(title) => addActionItem(title, {})}
+          onUpdateActionItem={updateActionItem}
+          onDeleteActionItem={deleteActionItem}
+        />
+      ) : (
       <GroupBoard
         phase={currentPhase}
         columns={columns}
         groups={cardGroups}
         cards={visibleCards}
         participants={participants}
-        votes={votes}
         reactions={reactions}
         actionItems={actionItems}
         canAddCards={currentPhase === "reflect" && room.status === "active" && room.timer_status !== "idle" && room.timer_status !== "ended"}
         currentParticipantId={participant.id}
-        voteLimit={getVoteLimit(room)}
         onAddCard={addCard}
         onEditCard={editCard}
         onDeleteCard={deleteCard}
@@ -2766,8 +2737,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         onMoveCardToColumn={moveCardToColumn}
         onGroupCards={groupCards}
         onUngroupCard={ungroupCard}
-        onVoteCard={voteCard}
-        onVoteGroup={voteGroup}
         onReact={reactToCard}
         onReactGroup={reactToGroup}
         onCreateActionItemFromCard={createActionItemFromCard}
@@ -2779,6 +2748,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         onMoveGroupToTroll={moveGroupToTroll}
         onMoveGroupToColumn={moveGroupToColumn}
       />
+      )}
 
       <CommentDrawer
         card={selectedCard}
@@ -2787,9 +2757,8 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         onClose={() => setSelectedCard(null)}
         onAddComment={addComment}
       />
-      {showCarousel && currentPhase === "discuss" ? (
-        <DiscussCarousel
-          phase={currentPhase}
+      {discussStageOpen && currentPhase === "discuss" ? (
+        <DiscussStage
           columns={columns}
           groups={cardGroups.filter((g) => !isTrollGroup(g))}
           cards={visibleCards.filter((c) => {
@@ -2797,10 +2766,22 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
             return !grp || !isTrollGroup(grp);
           })}
           participants={participants}
+          onlineParticipants={onlineParticipants}
           actionItems={actionItems}
-          onCreateActionItemFromCard={createActionItemFromCard}
-          onCreateActionItemFromGroup={createActionItemFromGroup}
-          onClose={() => setShowCarousel(false)}
+          reactions={reactions}
+          isFacilitator={isCreator}
+          focusId={discussFocusId}
+          onFocus={focusDiscussItem}
+          onAddActionItem={addActionItem}
+          onUpdateActionItem={updateActionItem}
+          onDeleteActionItem={deleteActionItem}
+          onReactCard={reactToCard}
+          onReactGroup={reactToGroup}
+          currentParticipantId={participant.id}
+          onAdvancePhase={() => {
+            void advancePhase();
+          }}
+          onClose={() => setDiscussStageOpen(false)}
         />
       ) : null}
 
@@ -2818,7 +2799,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         onFinish={async () => {
           await snapshotOriginColumns();
           await updateRoom({
-            current_phase: "discuss",
+            current_phase: toStoredPhase("actions"),
             status: "ended",
             cards_revealed: true,
             timer_status: "ended",

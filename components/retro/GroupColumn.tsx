@@ -1,11 +1,13 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ChevronDown, Pencil, Trash2, Ungroup } from "lucide-react";
-import { CardVotingControls } from "@/components/retro/CardVotingControls";
 import { CardGroup } from "@/components/retro/CardGroup";
+import { CardTypeChip } from "@/components/retro/CardTypeChip";
+import { CardInteractionBar } from "@/components/retro/GroupInteractionBar";
 import { HiddenReflectionMeta, HiddenReflectionSkeleton, shouldHideReflectionContent } from "@/components/retro/GhostReflection";
 import { PersonAvatar } from "@/components/retro/PersonAvatar";
-import type { CardGroup as CardGroupType, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn, Vote } from "@/lib/retro/types";
+import type { CardGroup as CardGroupType, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn } from "@/lib/retro/types";
+import { columnAccent } from "@/lib/retro/templates";
 import { cn } from "@/lib/utils";
 
 type GroupColumnProps = {
@@ -15,25 +17,18 @@ type GroupColumnProps = {
   groups: CardGroupType[];
   cards: RetroCard[];
   participants: Participant[];
-  votes: Vote[];
   reactions: Reaction[];
   canAddCards: boolean;
   currentParticipantId: string;
-  voteLimit: number;
-  maxVoteCount: number;
   onAddCard: (columnId: string, content: string) => Promise<boolean>;
   onEditCard: (card: RetroCard) => void;
   onDeleteCard: (card: RetroCard) => void;
   onRenameGroup: (group: CardGroupType) => void;
   onDeleteGroup: (group: CardGroupType) => void;
   onUngroupCard: (card: RetroCard) => void;
-  onVoteCard: (card: RetroCard) => void;
-  onVoteGroup: (group: CardGroupType) => void;
   onReact: (card: RetroCard, emoji: string) => void;
   onReactGroup: (group: CardGroupType, emoji: string) => void;
 };
-
-const DOT_COLORS = ["bg-rose-300", "bg-amber-300", "bg-emerald-300", "bg-teal-300", "bg-indigo-300"];
 
 export function GroupColumn({
   column,
@@ -42,20 +37,15 @@ export function GroupColumn({
   groups,
   cards,
   participants,
-  votes,
   reactions,
   canAddCards,
   currentParticipantId,
-  voteLimit,
-  maxVoteCount,
   onAddCard,
   onEditCard,
   onDeleteCard,
   onRenameGroup,
   onDeleteGroup,
   onUngroupCard,
-  onVoteCard,
-  onVoteGroup,
   onReact,
   onReactGroup
 }: GroupColumnProps) {
@@ -91,7 +81,7 @@ export function GroupColumn({
     >
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className={cn("h-3 w-3 rounded-full", DOT_COLORS[column.sort_order % DOT_COLORS.length])} />
+          <span className={cn("h-3 w-3 rounded-full", columnAccent(column.sort_order).bar)} />
           <h2 className="text-lg font-extrabold tracking-[-0.03em] text-neutral-950">{column.title}</h2>
           <span className="rounded-full border border-[#ded8e8] bg-white/68 px-2.5 py-1 text-xs font-extrabold text-[#4f4974]">{cards.length}</span>
         </div>
@@ -143,16 +133,12 @@ export function GroupColumn({
               cards={cards.filter((card) => card.group_id === group.id)}
               columns={columns}
               participants={participants}
-              votes={votes}
               reactions={reactions}
               phase={phase}
               currentParticipantId={currentParticipantId}
-              voteLimit={voteLimit}
-              maxVoteCount={maxVoteCount}
               onRenameGroup={onRenameGroup}
               onDeleteGroup={onDeleteGroup}
               onUngroupCard={onUngroupCard}
-              onVoteGroup={onVoteGroup}
               onReactGroup={onReactGroup}
             />
           ))}
@@ -166,14 +152,10 @@ export function GroupColumn({
                 columns={columns}
                 participant={participants.find((candidate) => candidate.id === card.author_participant_id)}
                 phase={phase}
-                votes={votes}
                 reactions={reactions}
                 currentParticipantId={currentParticipantId}
-                voteLimit={voteLimit}
-                topVoted={phase === "vote" && maxVoteCount > 0 && card.vote_count === maxVoteCount}
                 onEditCard={onEditCard}
                 onDeleteCard={onDeleteCard}
-                onVoteCard={onVoteCard}
                 onReact={onReact}
               />
             ))}
@@ -194,28 +176,20 @@ function UngroupedCard({
   columns,
   participant,
   phase,
-  votes,
   reactions,
   currentParticipantId,
-  voteLimit,
-  topVoted,
   onEditCard,
   onDeleteCard,
-  onVoteCard,
   onReact
 }: {
   card: RetroCard;
   columns: RetroColumn[];
   participant?: Participant;
   phase: MeetingPhase;
-  votes: Vote[];
   reactions: Reaction[];
   currentParticipantId: string;
-  voteLimit: number;
-  topVoted: boolean;
   onEditCard: (card: RetroCard) => void;
   onDeleteCard: (card: RetroCard) => void;
-  onVoteCard: (card: RetroCard) => void;
   onReact: (card: RetroCard, emoji: string) => void;
 }) {
   const { attributes, listeners, setNodeRef: setDraggableNodeRef, isDragging } = useDraggable({ id: `card:${card.id}` });
@@ -234,7 +208,6 @@ function UngroupedCard({
       className={cn(
         "retro-card-surface rounded-2xl p-3",
         !hiddenReflection && phase !== "reflect" && "reflection-reveal",
-        topVoted && "ring-2 ring-amber-200 shadow-[0_18px_36px_-24px_rgba(180,120,40,0.32)]",
         isOver && "ring-2 ring-[#8c83ad] ring-offset-2 ring-offset-white",
         isDragging && "opacity-35"
       )}
@@ -253,10 +226,8 @@ function UngroupedCard({
               size="xs"
               title={participant?.name ?? "Unknown author"}
             />
-            {phase !== "reflect" && card.origin_column_id ? (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-400">
-                {columns.find((c) => c.id === card.origin_column_id)?.title ?? ""}
-              </span>
+            {phase !== "reflect" && card.origin_column_id !== card.column_id ? (
+              <CardTypeChip columns={columns} columnId={card.origin_column_id} />
             ) : null}
           </div>
         )}
@@ -283,23 +254,11 @@ function UngroupedCard({
               </button>
             </>
           ) : null}
-          {phase !== "vote" ? (
-            <Ungroup className="h-3.5 w-3.5 text-slate-300" />
-          ) : null}
+          <Ungroup className="h-3.5 w-3.5 text-slate-300" />
         </div>
       </div>
       {!hiddenReflection ? (
-        <CardVotingControls
-          variant="card"
-          card={card}
-          phase={phase}
-          votes={votes}
-          reactions={reactions}
-          currentParticipantId={currentParticipantId}
-          voteLimit={voteLimit}
-          onVoteCard={onVoteCard}
-          onReact={onReact}
-        />
+        <CardInteractionBar card={card} reactions={reactions} currentParticipantId={currentParticipantId} onReact={onReact} />
       ) : null}
     </article>
   );

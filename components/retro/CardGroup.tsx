@@ -3,8 +3,9 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, GripVertical, Pencil, Plus, Ungroup } from "lucide-react";
 import { GroupInteractionBar } from "@/components/retro/GroupInteractionBar";
 import { HiddenReflectionMeta, HiddenReflectionSkeleton, shouldHideReflectionContent } from "@/components/retro/GhostReflection";
+import { CardTypeChip } from "@/components/retro/CardTypeChip";
 import { PersonAvatar } from "@/components/retro/PersonAvatar";
-import type { CardGroup as CardGroupType, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn, Vote } from "@/lib/retro/types";
+import type { CardGroup as CardGroupType, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn } from "@/lib/retro/types";
 import { cn } from "@/lib/utils";
 
 type CardGroupProps = {
@@ -12,16 +13,12 @@ type CardGroupProps = {
   cards: RetroCard[];
   columns: RetroColumn[];
   participants: Participant[];
-  votes: Vote[];
   reactions: Reaction[];
   phase: MeetingPhase;
   currentParticipantId: string;
-  voteLimit: number;
-  maxVoteCount: number;
   onRenameGroup: (group: CardGroupType) => void;
   onDeleteGroup: (group: CardGroupType) => void;
   onUngroupCard: (card: RetroCard) => void;
-  onVoteGroup: (group: CardGroupType) => void;
   onReactGroup: (group: CardGroupType, emoji: string) => void;
 };
 
@@ -30,16 +27,12 @@ export function CardGroup({
   cards,
   columns,
   participants,
-  votes,
   reactions,
   phase,
   currentParticipantId,
-  voteLimit,
-  maxVoteCount,
   onRenameGroup,
   onDeleteGroup,
   onUngroupCard,
-  onVoteGroup,
   onReactGroup
 }: CardGroupProps) {
   const [expanded, setExpanded] = useState(false);
@@ -49,8 +42,7 @@ export function CardGroup({
     () => [...cards].sort((first, second) => first.position - second.position),
     [cards]
   );
-  const topVoted = phase === "vote" && maxVoteCount > 0 && group.vote_count === maxVoteCount;
-  const showGroupVoting = phase === "vote" || phase === "discuss";
+  const showGroupReactions = phase === "discuss";
 
   return (
     <section
@@ -58,7 +50,6 @@ export function CardGroup({
       className={cn(
         "retro-group-surface relative rounded-[1.55rem] p-4 transition",
         isOver && "border-[#8c83ad] bg-white ring-2 ring-[#d6d1e2]/80",
-        topVoted && "border-amber-200 ring-2 ring-amber-200 shadow-[0_18px_36px_-24px_rgba(180,120,40,0.32)]",
         isDragging && "opacity-50"
       )}
     >
@@ -134,16 +125,11 @@ export function CardGroup({
         </div>
       )}
 
-      {showGroupVoting ? (
+      {showGroupReactions ? (
         <GroupInteractionBar
           group={group}
-          groupCardIds={orderedCards.map((card) => card.id)}
-          phase={phase}
-          votes={votes}
           reactions={reactions}
           currentParticipantId={currentParticipantId}
-          voteLimit={voteLimit}
-          onVoteGroup={onVoteGroup}
           onReactGroup={onReactGroup}
         />
       ) : null}
@@ -244,11 +230,7 @@ function GroupedCard({
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
             <PersonAvatar name={participant?.name ?? "?"} color={participant?.avatar_color ?? "#94a3b8"} size="xs" />
             <span className="text-slate-500">{participant?.name ?? "Unknown"}</span>
-            {card.origin_column_id ? (
-              <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-400">
-                {columns.find((c) => c.id === card.origin_column_id)?.title ?? ""}
-              </span>
-            ) : null}
+            <CardTypeChip columns={columns} columnId={card.origin_column_id} className="ml-1" />
           </div>
         )}
         <div className="flex items-center gap-1">

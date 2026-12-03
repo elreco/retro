@@ -12,7 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import type { ActionItem, CardGroup, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn, Vote } from "@/lib/retro/types";
+import type { ActionItem, CardGroup, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn } from "@/lib/retro/types";
 import { ActionsColumn } from "@/components/retro/ActionsColumn";
 import { HiddenReflectionMeta, HiddenReflectionSkeleton, shouldHideReflectionContent } from "@/components/retro/GhostReflection";
 import { GroupColumn } from "@/components/retro/GroupColumn";
@@ -28,12 +28,10 @@ type GroupBoardProps = {
   groups: CardGroup[];
   cards: RetroCard[];
   participants: Participant[];
-  votes: Vote[];
   reactions: Reaction[];
   actionItems: ActionItem[];
   canAddCards: boolean;
   currentParticipantId: string;
-  voteLimit: number;
   onAddCard: (columnId: string, content: string) => Promise<boolean>;
   onEditCard: (card: RetroCard) => void;
   onDeleteCard: (card: RetroCard) => void;
@@ -43,8 +41,6 @@ type GroupBoardProps = {
   onMoveCardToColumn: (card: RetroCard, columnId: string) => void;
   onGroupCards: (card: RetroCard, targetCard: RetroCard) => void;
   onUngroupCard: (card: RetroCard) => void;
-  onVoteCard: (card: RetroCard) => void;
-  onVoteGroup: (group: CardGroup) => void;
   onReact: (card: RetroCard, emoji: string) => void;
   onReactGroup: (group: CardGroup, emoji: string) => void;
   onCreateActionItemFromCard: (card: RetroCard) => void;
@@ -105,12 +101,10 @@ export function GroupBoard({
   groups,
   cards,
   participants,
-  votes,
   reactions,
   actionItems,
   canAddCards,
   currentParticipantId,
-  voteLimit,
   onAddCard,
   onEditCard,
   onDeleteCard,
@@ -120,8 +114,6 @@ export function GroupBoard({
   onMoveCardToColumn,
   onGroupCards,
   onUngroupCard,
-  onVoteCard,
-  onVoteGroup,
   onReact,
   onReactGroup,
   onCreateActionItemFromCard,
@@ -164,11 +156,6 @@ export function GroupBoard({
   const activeGroup = activeDrag?.kind === "group" ? boardGroups.find((group) => group.id === activeDrag.id) : null;
   const activeActionItem = activeDrag?.kind === "action" ? actionItems.find((item) => item.id === activeDrag.id) : null;
   const activeParticipant = activeCard ? participants.find((participant) => participant.id === activeCard.author_participant_id) : undefined;
-  const maxVoteCount = useMemo(() => {
-    const cardMax = boardCards.reduce((maxVotes, card) => Math.max(maxVotes, card.vote_count), 0);
-    const groupMax = boardGroups.reduce((maxVotes, group) => Math.max(maxVotes, group.vote_count), 0);
-    return Math.max(cardMax, groupMax);
-  }, [boardCards, boardGroups]);
 
   useEffect(() => {
     setTrollPortal(document.getElementById(TROLL_PORTAL_ID));
@@ -328,20 +315,15 @@ export function GroupBoard({
               .sort((first, second) => first.position - second.position)}
             cards={boardCards.filter((card) => card.column_id === column.id)}
             participants={participants}
-            votes={votes}
             reactions={reactions}
             canAddCards={canAddCards}
             currentParticipantId={currentParticipantId}
-            voteLimit={voteLimit}
-            maxVoteCount={maxVoteCount}
             onAddCard={onAddCard}
             onEditCard={onEditCard}
             onDeleteCard={onDeleteCard}
             onRenameGroup={onRenameGroup}
             onDeleteGroup={onDeleteGroup}
             onUngroupCard={onUngroupCard}
-            onVoteCard={onVoteCard}
-            onVoteGroup={onVoteGroup}
             onReact={onReact}
             onReactGroup={onReactGroup}
           />

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { MousePointer2, Music2, Pause, Play, Square, Timer, UsersRound } from "lucide-react";
+import { Loader2, MousePointer2, Music2, Pause, Play, Sparkles, Square, Timer, UsersRound } from "lucide-react";
 import type { MeetingPhase, Participant, Room } from "@/lib/retro/types";
-import { getVoteLimit } from "@/lib/retro/types";
 import { cn, formatTime } from "@/lib/utils";
 
 type BottomMeetingBarProps = {
@@ -12,13 +11,15 @@ type BottomMeetingBarProps = {
   isCreator: boolean;
   liveCursorsEnabled: boolean;
   onLiveCursorsToggle: () => void;
-  onVoteLimitChange: (limit: number) => Promise<boolean> | boolean;
   onSaveTimerDuration: (durationSeconds: number) => Promise<boolean> | boolean;
   onStartTimer: (durationSeconds: number) => Promise<boolean> | boolean;
   onStopTimer: () => void;
   onAdvancePhase: () => void;
   onCloseRoom: () => void;
-  onOpenCarousel?: () => void;
+  onExtendTimer: (seconds: number) => void;
+  onAutoGroup?: () => void;
+  isAutoGrouping: boolean;
+  onOpenDiscussStage?: () => void;
 };
 
 const MUSIC_TRACKS = [
@@ -29,11 +30,10 @@ const MUSIC_TRACKS = [
 
 type MusicTrack = (typeof MUSIC_TRACKS)[number];
 
-const NEXT_PHASE_LABEL: Partial<Record<MeetingPhase, string>> = {
-  reflect: "Start grouping →",
-  group: "Start voting →",
-  vote: "Start discuss →",
-};
+const PRIMARY_BUTTON =
+  "flex items-center gap-2 rounded-full bg-[#343052] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_14px_30px_-22px_rgba(52,48,82,0.58)] transition hover:bg-[#2b2748] disabled:opacity-60";
+const ACCENT_BUTTON =
+  "flex items-center gap-2 rounded-full bg-gradient-to-r from-[#343052] to-[#5c4f8a] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_14px_30px_-22px_rgba(92,79,138,0.7)] transition hover:opacity-90";
 
 export function BottomMeetingBar({
   room,
@@ -43,16 +43,16 @@ export function BottomMeetingBar({
   isCreator,
   liveCursorsEnabled,
   onLiveCursorsToggle,
-  onVoteLimitChange,
   onSaveTimerDuration,
   onStartTimer,
   onStopTimer,
   onAdvancePhase,
   onCloseRoom,
-  onOpenCarousel
+  onExtendTimer,
+  onAutoGroup,
+  isAutoGrouping,
+  onOpenDiscussStage
 }: BottomMeetingBarProps) {
-  const voteLimit = getVoteLimit(room);
-
   return (
     <div className="pointer-events-none flex w-full min-w-0 justify-center px-2 sm:px-4">
       <div
@@ -61,7 +61,7 @@ export function BottomMeetingBar({
         )}
       >
         <MusicPicker />
-        {phase !== "vote" && phase !== "discuss" ? (
+        {phase === "reflect" || phase === "group" ? (
           <TimerPicker
             room={room}
             phase={phase}
@@ -71,7 +71,7 @@ export function BottomMeetingBar({
             onStartTimer={onStartTimer}
             onStopTimer={onStopTimer}
             onAdvancePhase={onAdvancePhase}
-            onCloseRoom={onCloseRoom}
+            onExtendTimer={onExtendTimer}
           />
         ) : null}
         <LiveCursorsToggle enabled={liveCursorsEnabled} onToggle={onLiveCursorsToggle} />
@@ -79,34 +79,39 @@ export function BottomMeetingBar({
           <UsersRound className="h-4 w-4 shrink-0 text-[#6d668f]" />
           <span className="min-w-[1ch] text-center text-sm font-extrabold tabular-nums">{participants.length}</span>
         </div>
-        {isCreator && phase === "group" ? (
+        {onAutoGroup ? (
           <button
             type="button"
-            onClick={onAdvancePhase}
-            className="flex items-center gap-2 rounded-full bg-[#343052] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_14px_30px_-22px_rgba(52,48,82,0.58)] transition hover:bg-[#2b2748]"
+            onClick={onAutoGroup}
+            disabled={isAutoGrouping}
+            className="flex items-center gap-2 rounded-full border border-[#ded8e8] bg-white px-4 py-2.5 text-sm font-extrabold text-[#4f4974] transition hover:border-[#8c83ad] hover:bg-[#f7f5fb] disabled:opacity-60"
+            title="Group ungrouped cards by shared topic"
           >
-            <span>🗳️</span> Start voting
+            {isAutoGrouping ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {isAutoGrouping ? "Grouping…" : "Auto-group"}
           </button>
         ) : null}
-        {isCreator && phase === "vote" ? (
-          <button
-            type="button"
-            onClick={onAdvancePhase}
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#343052] to-[#5c4f8a] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_14px_30px_-22px_rgba(92,79,138,0.7)] transition hover:opacity-90"
-          >
+        {isCreator && phase === "group" ? (
+          <button type="button" onClick={onAdvancePhase} className={ACCENT_BUTTON}>
             <span>💬</span> Start discuss
           </button>
         ) : null}
-        {phase === "discuss" && onOpenCarousel ? (
-          <button
-            type="button"
-            onClick={onOpenCarousel}
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#343052] to-[#5c4f8a] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_14px_30px_-22px_rgba(92,79,138,0.7)] transition hover:opacity-90"
-          >
-            <span>🎯</span> Present cards
+        {phase === "discuss" && onOpenDiscussStage ? (
+          <button type="button" onClick={onOpenDiscussStage} className={ACCENT_BUTTON}>
+            <span>🎯</span> Back to discussion
           </button>
         ) : null}
-        {phase === "discuss" || phase === "vote" ? <VoteSettingsControl voteLimit={voteLimit} isCreator={isCreator} onVoteLimitChange={onVoteLimitChange} /> : null}
+        {isCreator && phase === "discuss" ? (
+          <button type="button" onClick={onAdvancePhase} className={PRIMARY_BUTTON}>
+            <span>✅</span> Review actions
+          </button>
+        ) : null}
+        {isCreator && phase === "actions" ? (
+          <button type="button" onClick={onCloseRoom} className="flex items-center gap-2 rounded-full bg-[#c05f5f] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_14px_30px_-22px_rgba(192,95,95,0.54)]">
+            <Square className="h-3.5 w-3.5 fill-current" />
+            End retro
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -384,7 +389,7 @@ function TimerPicker({
   onStartTimer,
   onStopTimer,
   onAdvancePhase,
-  onCloseRoom
+  onExtendTimer
 }: {
   room: Room;
   phase: MeetingPhase;
@@ -394,7 +399,7 @@ function TimerPicker({
   onStartTimer: (durationSeconds: number) => Promise<boolean> | boolean;
   onStopTimer: () => void;
   onAdvancePhase: () => void;
-  onCloseRoom: () => void;
+  onExtendTimer: (seconds: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -442,21 +447,26 @@ function TimerPicker({
 
       {isCreator ? (
         room.timer_status === "running" ? (
-          <button type="button" onClick={onStopTimer} className="flex items-center gap-2 rounded-full bg-[#c05f5f] px-4 py-2 text-white shadow-[0_14px_30px_-22px_rgba(192,95,95,0.54)]">
-            <Square className="h-3.5 w-3.5 fill-current" />
-            Stop
+          <>
+            <button
+              type="button"
+              onClick={() => onExtendTimer(60)}
+              className="rounded-full bg-[#f1eef6] px-3 py-2 text-[#4f4974] hover:bg-[#e6e1f0]"
+              aria-label="Add one minute"
+            >
+              +1 min
+            </button>
+            {phase === "reflect" ? (
+              <button type="button" onClick={onStopTimer} className="flex items-center gap-2 rounded-full bg-[#c05f5f] px-4 py-2 text-white shadow-[0_14px_30px_-22px_rgba(192,95,95,0.54)]">
+                <Square className="h-3.5 w-3.5 fill-current" />
+                Stop
+              </button>
+            ) : null}
+          </>
+        ) : room.timer_status === "ended" && phase === "reflect" ? (
+          <button type="button" onClick={onAdvancePhase} className="rounded-full bg-[#343052] px-4 py-2 text-white shadow-[0_14px_30px_-22px_rgba(52,48,82,0.58)]">
+            Start grouping →
           </button>
-        ) : room.timer_status === "ended" ? (
-          phase === "discuss" ? (
-            <button type="button" onClick={onCloseRoom} className="flex items-center gap-2 rounded-full bg-[#c05f5f] px-4 py-2 text-white shadow-[0_14px_30px_-22px_rgba(192,95,95,0.54)]">
-              <Square className="h-3.5 w-3.5 fill-current" />
-              End retro
-            </button>
-          ) : phase === "reflect" ? (
-            <button type="button" onClick={onAdvancePhase} className="rounded-full bg-[#343052] px-4 py-2 text-white shadow-[0_14px_30px_-22px_rgba(52,48,82,0.58)]">
-              Start grouping →
-            </button>
-          ) : null
         ) : (
           <button
             type="button"
@@ -480,7 +490,9 @@ function TimerPicker({
         >
           <div className="mb-3">
             <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#6d668f]">Timer setup</p>
-            <p className="mt-1 text-sm font-extrabold text-slate-950 sm:text-base">Set the writing timer</p>
+            <p className="mt-1 text-sm font-extrabold text-slate-950 sm:text-base">
+              {room.timer_status === "running" ? "Restart the timer with a new duration" : "Set the timer"}
+            </p>
           </div>
 
           <label className="block">
@@ -515,70 +527,6 @@ function TimerPicker({
           </button>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function VoteSettingsControl({
-  voteLimit,
-  isCreator,
-  onVoteLimitChange
-}: {
-  voteLimit: number;
-  isCreator: boolean;
-  onVoteLimitChange: (limit: number) => Promise<boolean> | boolean;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draftLimit, setDraftLimit] = useState(voteLimit);
-
-  function cancel() {
-    setDraftLimit(voteLimit);
-    setEditing(false);
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          if (isCreator) {
-            setDraftLimit(voteLimit);
-            setEditing(true);
-          }
-        }}
-        className="rounded-full bg-[#f1eef6] px-3 py-2 text-sm font-extrabold text-[#4f4974] disabled:cursor-default sm:px-3.5"
-        disabled={!isCreator}
-      >
-        <span className="sm:hidden">Votes: {voteLimit}</span>
-        <span className="hidden sm:inline">Votes per person: {voteLimit}</span>
-      </button>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2 rounded-full bg-[#f1eef6] px-3 py-2 text-[#4f4974]">
-      <input
-        type="number"
-        min={0}
-        max={20}
-        value={draftLimit}
-        onChange={(event) => setDraftLimit(Math.max(0, Math.min(20, Number(event.target.value) || 0)))}
-        className="h-7 w-12 rounded-full border border-[#d6d1e2] bg-white px-2 text-center text-sm font-extrabold outline-none focus:border-[#8c83ad]"
-        aria-label="Votes per person"
-      />
-      <button
-        type="button"
-        onClick={() => {
-          void onVoteLimitChange(draftLimit);
-          setEditing(false);
-        }}
-        className="rounded-full bg-[#343052] px-3 py-1.5 text-xs font-extrabold text-white"
-      >
-        Save
-      </button>
-      <button type="button" onClick={cancel} className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-slate-500">
-        Cancel
-      </button>
     </div>
   );
 }

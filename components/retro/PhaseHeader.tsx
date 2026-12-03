@@ -1,8 +1,7 @@
 "use client";
 
-import type { MeetingPhase, Participant, PresenceParticipant, Vote } from "@/lib/retro/types";
+import type { MeetingPhase, Participant, PresenceParticipant } from "@/lib/retro/types";
 import { phaseLabel } from "@/lib/retro/types";
-import { getParticipantRemainingVotes, getTeamRemainingVotes } from "@/lib/retro/vote-reaction-target";
 import { ParticipantAvatars } from "@/components/retro/ParticipantAvatars";
 import { SplitText } from "@/components/retro/SplitText";
 import { useTherapyDiscussMode } from "@/components/retro/useTherapyDiscussMode";
@@ -12,37 +11,23 @@ type PhaseHeaderProps = {
   roomCreatedAt: string;
   participants: Participant[];
   onlineParticipants: PresenceParticipant[];
-  votes?: Vote[];
-  voteLimit?: number;
-  currentParticipantId?: string;
 };
 
 const SUBTITLES: Record<MeetingPhase, string> = {
   reflect: "Write thoughts independently before grouping common themes.",
   group: "Drag cards to group by common topics.",
-  vote: "Vote on the cards that matter most to the team.",
-  discuss: "Discuss the highest signal themes and leave with action items."
+  discuss: "Go through each topic together and capture action items.",
+  actions: "Review what the team committed to, with owners."
 };
 
 export function PhaseHeader({
   phase,
   roomCreatedAt,
   participants,
-  onlineParticipants,
-  votes = [],
-  voteLimit = 0,
-  currentParticipantId
+  onlineParticipants
 }: PhaseHeaderProps) {
   const therapyDiscuss = useTherapyDiscussMode(phase, roomCreatedAt);
   const phaseTitle = therapyDiscuss ? "Therapy session" : phaseLabel(phase);
-  const showVoteCounts = phase === "discuss" || phase === "vote" || phase === "group";
-  const myVotesLeft =
-    showVoteCounts && currentParticipantId
-      ? getParticipantRemainingVotes(votes, currentParticipantId, voteLimit)
-      : null;
-  const teamVotesLeft = showVoteCounts
-    ? getTeamRemainingVotes(votes, participants.map((participant) => participant.id), voteLimit)
-    : null;
 
   return (
     <header className="flex flex-col gap-5 pb-5 pt-2 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:pb-6 sm:pt-4 md:pt-2">
@@ -80,17 +65,6 @@ export function PhaseHeader({
         </div>
       </div>
       <div className="order-first flex shrink-0 flex-col items-end gap-3 sm:order-none sm:self-start">
-        {myVotesLeft != null && teamVotesLeft != null ? (
-          <div
-            className="flex w-fit items-center gap-2 rounded-full border border-[#ded8e8]/80 bg-white/92 px-4 py-2 shadow-[0_12px_40px_-28px_rgba(49,46,78,0.35)] backdrop-blur-sm"
-            aria-label={`You have ${myVotesLeft} vote${myVotesLeft === 1 ? "" : "s"} left. Team has ${teamVotesLeft} vote${teamVotesLeft === 1 ? "" : "s"} left.`}
-          >
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6d668f]">Votes left</span>
-            <span className="text-lg font-extrabold tabular-nums text-[#343052]">
-              {myVotesLeft}/{teamVotesLeft}
-            </span>
-          </div>
-        ) : null}
         <ParticipantAvatars participants={participants} onlineParticipants={onlineParticipants} />
       </div>
     </header>

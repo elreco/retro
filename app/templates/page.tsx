@@ -146,7 +146,7 @@ export default function TemplatesPage() {
           <div className="mt-14 rounded-2xl bg-gradient-to-br from-[#8FE7E1] via-[#B7F0D1] to-[#FFD9C7] p-8 text-center text-[#2f3c34]">
             <h2 className="text-2xl font-bold">Run your next retro free</h2>
             <p className="mt-2 text-[#3f5f4e]">
-              Start Stop Continue built in. No signup, no credit card. Start in seconds.
+              Every format built in. No signup, no credit card. Start in seconds.
             </p>
             <Link
               href="/retro"

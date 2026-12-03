@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BRAND_ASSETS } from "@/lib/brand";
-import { DEFAULT_COLUMNS } from "@/lib/retro/types";
+import { DEFAULT_TEMPLATE, RETRO_TEMPLATES, findTemplate } from "@/lib/retro/templates";
 import { hasSupabaseEnv, supabase } from "@/lib/supabase/client";
 import { setFacilitatorClaim } from "@/lib/retro/facilitator-claim";
 import { cn, randomRoomSlug } from "@/lib/utils";
@@ -17,6 +17,14 @@ export default function RetroAppPage() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [templateSlug, setTemplateSlug] = useState(DEFAULT_TEMPLATE.slug);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("template");
+    if (requested) {
+      setTemplateSlug(findTemplate(requested).slug);
+    }
+  }, []);
 
   async function createRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,7 +64,7 @@ export default function RetroAppPage() {
       }
 
       const { error: columnsError } = await supabase.from("columns").insert(
-        DEFAULT_COLUMNS.map((title, index) => ({
+        findTemplate(templateSlug).columns.map((title, index) => ({
           room_id: room.id,
           title,
           sort_order: index
@@ -124,7 +132,7 @@ export default function RetroAppPage() {
               Finally a decent retro tool
             </h1>
             <p className="mt-5 max-w-xl text-pretty text-lg leading-8 text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)] sm:mt-6">
-              Create rooms, group cards, vote together and actually move forward.
+              Pick a format, group cards, discuss together and actually move forward.
             </p>
           </div>
 
@@ -152,6 +160,37 @@ export default function RetroAppPage() {
                     className="dark-field w-full rounded-2xl px-4 py-3 outline-none focus:border-[#8c83ad]"
                   />
                 </label>
+
+                <fieldset>
+                  <legend className="mb-2 block text-sm font-medium text-slate-600">Format</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {RETRO_TEMPLATES.map((template) => {
+                      const selected = template.slug === templateSlug;
+                      return (
+                        <button
+                          key={template.slug}
+                          type="button"
+                          onClick={() => setTemplateSlug(template.slug)}
+                          aria-pressed={selected}
+                          className={cn(
+                            "rounded-2xl border px-3 py-2.5 text-left transition",
+                            selected
+                              ? "border-[#343052] bg-[#343052] text-white shadow-[0_14px_30px_-22px_rgba(52,48,82,0.58)]"
+                              : "border-[#ded8e8] bg-white text-slate-900 hover:border-[#8c83ad] hover:bg-[#f7f5fb]"
+                          )}
+                        >
+                          <span className="flex items-center gap-1.5 text-sm font-extrabold">
+                            <span aria-hidden>{template.emoji}</span>
+                            {template.name}
+                          </span>
+                          <span className={cn("mt-0.5 block truncate text-[11px] font-medium", selected ? "text-white/75" : "text-slate-500")}>
+                            {template.columns.join(" · ")}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
 
                 {error ? <p className="text-sm text-[#b55252]">{error}</p> : null}
 
