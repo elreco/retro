@@ -2312,6 +2312,18 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
 
   const [isAutoGrouping, setIsAutoGrouping] = useState(false);
 
+  async function computeAutoGroups(payload: { id: string; text: string }[]) {
+    const response = await fetch("/api/auto-group", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cards: payload })
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return ((await response.json()) as { groups: AutoGroupCluster[] }).groups;
+  }
+
   async function autoGroupCards() {
     if (!supabase || !room || !participant || !isCreator || currentPhase !== "group" || isAutoGrouping) {
       return;
@@ -2328,15 +2340,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     const facilitatorName = participant.name;
     setIsAutoGrouping(true);
     try {
-      const response = await fetch("/api/auto-group", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cards: candidates.map((card) => ({ id: card.id, text: card.content })) })
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      const { groups: clusters } = (await response.json()) as { groups: AutoGroupCluster[] };
+      const clusters = await computeAutoGroups(candidates.map((card) => ({ id: card.id, text: card.content })));
       if (clusters.length === 0) {
         setRetroNoticeBanner({ visible: true, message: "No shared theme found. Group these cards by hand." });
         return;
@@ -2537,7 +2541,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     }
 
     return (
-      <main className="grid min-h-dvh place-items-center p-4 text-neutral-950 sm:p-6">
+      <main className="grid h-dvh place-items-center overflow-y-auto p-4 text-neutral-950 sm:p-6">
         <form onSubmit={joinRoom} className="liquid-panel w-full max-w-md rounded-[1.75rem] p-5 sm:rounded-[2rem] sm:p-6">
           <div className="mx-auto mb-5 h-32 w-full max-w-xs overflow-hidden rounded-[1.75rem] border border-[#ded8e8] bg-neutral-950 shadow-[0_24px_70px_-42px_rgba(49,46,78,0.38)]">
             <EvilEye
@@ -2708,6 +2712,8 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       ) : null}
       {currentPhase === "actions" ? (
         <ActionsReview
+          room={room}
+          reactions={reactions}
           columns={columns}
           cards={cards}
           cardGroups={cardGroups}
@@ -2766,7 +2772,6 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
             return !grp || !isTrollGroup(grp);
           })}
           participants={participants}
-          onlineParticipants={onlineParticipants}
           actionItems={actionItems}
           reactions={reactions}
           isFacilitator={isCreator}

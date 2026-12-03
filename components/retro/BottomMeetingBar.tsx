@@ -53,6 +53,7 @@ export function BottomMeetingBar({
   isAutoGrouping,
   onOpenDiscussStage
 }: BottomMeetingBarProps) {
+
   return (
     <div className="pointer-events-none flex w-full min-w-0 justify-center px-2 sm:px-4">
       <div

@@ -4,10 +4,13 @@ import { FormEvent, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Trash2, UserRoundX } from "lucide-react";
 import { CardTypeChip } from "@/components/retro/CardTypeChip";
 import { PersonAvatar } from "@/components/retro/PersonAvatar";
-import type { ActionItem, CardGroup, Participant, RetroCard, RetroColumn } from "@/lib/retro/types";
+import { RetroReport } from "@/components/retro/RetroReport";
+import type { ActionItem, CardGroup, Participant, Reaction, RetroCard, RetroColumn, Room } from "@/lib/retro/types";
 import { cn } from "@/lib/utils";
 
 type ActionsReviewProps = {
+  room: Room;
+  reactions: Reaction[];
   columns: RetroColumn[];
   cards: RetroCard[];
   cardGroups: CardGroup[];
@@ -19,6 +22,8 @@ type ActionsReviewProps = {
 };
 
 export function ActionsReview({
+  room,
+  reactions,
   columns,
   cards,
   cardGroups,
@@ -33,8 +38,6 @@ export function ActionsReview({
     () => [...actionItems].sort((first, second) => first.created_at.localeCompare(second.created_at)),
     [actionItems]
   );
-  const ownedCount = orderedItems.filter((item) => item.assignee_participant_id).length;
-  const doneCount = orderedItems.filter((item) => item.status === "done").length;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,13 +52,18 @@ export function ActionsReview({
   return (
     <div className="h-full overflow-y-auto px-5 pb-6 sm:px-7 lg:px-10">
       <div className="mx-auto w-full max-w-4xl">
-        <div className="grid grid-cols-3 gap-3">
-          <Stat label="Actions" value={orderedItems.length} />
-          <Stat label="With an owner" value={`${ownedCount}/${orderedItems.length}`} tone={ownedCount < orderedItems.length ? "warn" : "ok"} />
-          <Stat label="Already done" value={doneCount} />
-        </div>
+        <RetroReport
+          room={room}
+          columns={columns}
+          cards={cards}
+          cardGroups={cardGroups}
+          participants={participants}
+          reactions={reactions}
+          actionItems={orderedItems}
+        />
 
-        <form onSubmit={submit} className="mt-5 flex gap-2">
+        <h2 className="mt-8 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6d668f]">Action items</h2>
+        <form onSubmit={submit} className="mt-3 flex gap-2">
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -93,15 +101,6 @@ export function ActionsReview({
           </ol>
         )}
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "ok" | "warn" }) {
-  return (
-    <div className="rounded-[1.4rem] border border-[#ded8e8]/80 bg-white/90 px-4 py-3 shadow-[0_12px_40px_-30px_rgba(49,46,78,0.35)]">
-      <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6d668f]">{label}</p>
-      <p className={cn("mt-1 text-2xl font-extrabold tabular-nums", tone === "warn" ? "text-[#b5763a]" : "text-slate-950")}>{value}</p>
     </div>
   );
 }

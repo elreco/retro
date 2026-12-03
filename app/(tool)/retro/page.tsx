@@ -87,10 +87,10 @@ export default function RetroAppPage() {
   return (
     <main
       className={cn(
-        "relative w-full overflow-x-hidden text-slate-100",
-        "min-h-dvh px-4 py-10 sm:px-6 sm:py-12",
-        "max-lg:overflow-y-auto",
-        "lg:flex lg:min-h-dvh lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:py-8 xl:px-14"
+        // body never scrolls (see globals.css), so the page is its own fixed-height scroll container.
+        "relative h-dvh w-full overflow-x-hidden overflow-y-auto text-slate-100",
+        "px-4 py-10 sm:px-6 sm:py-12",
+        "lg:flex lg:flex-col lg:px-10 lg:py-8 xl:px-14"
       )}
     >
       <div className="relative z-10 mb-8 pt-2 sm:pt-3 lg:pt-4 flex flex-wrap items-center justify-between gap-4">
