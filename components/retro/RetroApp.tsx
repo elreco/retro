@@ -2341,14 +2341,15 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
 
   const [isAutoGrouping, setIsAutoGrouping] = useState(false);
 
-  async function computeAutoGroups(payload: { id: string; text: string }[]) {
+  async function computeAutoGroups(roomId: string) {
     const response = await fetch("/api/auto-group", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cards: payload })
+      body: JSON.stringify({ roomId })
     });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? `HTTP ${response.status}`);
     }
     return ((await response.json()) as { groups: AutoGroupCluster[] }).groups;
   }
@@ -2369,7 +2370,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     const facilitatorName = participant.name;
     setIsAutoGrouping(true);
     try {
-      const clusters = await computeAutoGroups(candidates.map((card) => ({ id: card.id, text: card.content })));
+      const clusters = await computeAutoGroups(roomId);
       if (clusters.length === 0) {
         setRetroNoticeBanner({ visible: true, message: "No shared theme found. Group these cards by hand." });
         return;
@@ -2381,6 +2382,9 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       const saved = await performMutation(async () => {
         for (const [index, cluster] of clusters.entries()) {
           const clusterCards = candidates.filter((card) => cluster.cardIds.includes(card.id));
+          if (clusterCards.length < 2) {
+            continue;
+          }
           const columnCounts = new Map<string, number>();
           for (const card of clusterCards) {
             columnCounts.set(card.column_id, (columnCounts.get(card.column_id) ?? 0) + 1);

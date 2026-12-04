@@ -9,8 +9,10 @@ Set these environment variables before the first deployment:
 - `NEXT_PUBLIC_SUPABASE_URL`: the new Supabase project's URL.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: its public anon key, never a service-role key.
 - `NEXT_PUBLIC_SITE_URL`: the final HTTPS Netlify site URL, used for metadata.
-- `ANTHROPIC_API_KEY` (optional, server-only): lets "Auto-group" use Claude Haiku.
-  Without it, cards are grouped by shared keywords and nothing leaves the app.
+- `OPENAI_API_KEY` (optional, server-only): "Auto-group" asks OpenAI to group cards by meaning.
+  `OPENAI_MODEL` overrides the default `gpt-5-nano`. `ANTHROPIC_API_KEY` is used instead when
+  only it is set. Without either, cards are grouped by shared keywords and nothing leaves the app.
+  Environment variable changes only apply after a new deploy.
 
 For a fresh Supabase project, run only `supabase/schema.sql` in SQL Editor.
 Do not replay the historical migrations. Keep database passwords and private
