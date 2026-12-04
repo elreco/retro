@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { MarketingSiteFooter } from "@/components/marketing/MarketingSiteFooter";
-import { SupportCoffeeTrigger } from "@/components/marketing/SupportCoffeeTrigger";
+import { GithubLink } from "@/components/marketing/GithubLink";
 
 function StartRetroLink() {
   return (
@@ -23,7 +23,7 @@ export function MarketingPageShell({ children }: { children: React.ReactNode }) 
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <BrandLogo href="/" theme="light" priority />
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
-            <SupportCoffeeTrigger variant="header" />
+            <GithubLink />
             <Link
               href="/templates"
               className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-[#3f5f4e] transition hover:bg-white/70 hover:text-[#2f7a57] sm:inline"

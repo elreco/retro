@@ -35,7 +35,7 @@ export default function PrivacyPolicyPage() {
             "You can use many features without creating a traditional account; when you join a retro room we may store a display name and activity you submit in that room.",
             "Meeting content (cards, votes, comments, action items) is stored in our database so participants can collaborate in real time.",
             "We use browser storage (such as localStorage) to remember your participant identity in a room on your device.",
-            "Optional voluntary payments are processed by Stripe; we do not store full payment card numbers on our servers.",
+            "When a facilitator uses Auto-group, the text of that room's ungrouped cards is sent to OpenAI to suggest groups.",
             "We do not sell your personal information.",
             "You can contact us to exercise privacy rights or ask questions at any time.",
             `We do not knowingly collect personal information from children under 16.`
@@ -51,8 +51,7 @@ export default function PrivacyPolicyPage() {
             "Retrospective content you submit (cards, votes, comments, reactions, action items)",
             "Room metadata (template, phase, facilitator settings) needed to run the meeting",
             "Support messages if you contact us through in-product support or email",
-            "Technical data such as IP address, browser type, and timestamps in server logs",
-            "Payment-related information handled by Stripe when you make a voluntary contribution (we receive limited confirmation data, not your full card number)"
+            "Technical data such as IP address, browser type, and timestamps in server logs"
           ]}
         />
         <p>
@@ -67,7 +66,6 @@ export default function PrivacyPolicyPage() {
             "When you create or join a retrospective room",
             "When you submit cards, votes, comments, or other meeting content",
             "When you use optional support or feedback features",
-            "When you make a voluntary payment through our Stripe payment link",
             "When you browse our marketing pages (limited technical logs)"
           ]}
         />
@@ -80,13 +78,14 @@ export default function PrivacyPolicyPage() {
             "Provide, operate, and secure the retrospective Service",
             "Synchronize realtime collaboration between participants in a room",
             "Respond to support requests and improve the product",
-            "Process voluntary payments and prevent abuse or fraud",
+            "Suggest groups of related cards when a facilitator uses Auto-group",
+            "Prevent abuse or fraud",
             "Comply with legal obligations and enforce our Terms of Service",
             "Send service-related communications when necessary (for example, responding to a support request you initiated)"
           ]}
         />
         <p>
-          We use subprocessors to host data and process payments. See &quot;Third-party disclosure and processing
+          We use subprocessors to host data and to suggest card groups. See &quot;Third-party disclosure and processing
           providers&quot; below.
         </p>
       </LegalSection>
@@ -97,7 +96,7 @@ export default function PrivacyPolicyPage() {
             "We use HTTPS (TLS) to encrypt data in transit between your browser and our infrastructure.",
             "Access to production systems and databases is limited to people who need it to operate the Service.",
             "We rely on established cloud providers for database hosting and apply reasonable administrative and technical safeguards.",
-            "Voluntary payments are processed by Stripe; card data is sent directly to Stripe and is not stored on our application servers."
+            "Auto-group only sends card text (no names) from the room being grouped, and only when its facilitator asks for it."
           ]}
         />
         <p>
@@ -190,9 +189,9 @@ export default function PrivacyPolicyPage() {
                   <td className="px-4 py-3">{LEGAL_OPERATOR.databaseRegion}</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium">Stripe, Inc.</td>
-                  <td className="px-4 py-3">Voluntary payment processing</td>
-                  <td className="px-4 py-3">United States and other regions per Stripe</td>
+                  <td className="px-4 py-3 font-medium">OpenAI, L.L.C.</td>
+                  <td className="px-4 py-3">Auto-group suggestions (card text only, on facilitator request)</td>
+                  <td className="px-4 py-3">United States</td>
                 </tr>
               </tbody>
             </table>
@@ -205,7 +204,7 @@ export default function PrivacyPolicyPage() {
         <LegalSubsection title="International transfers">
           <p>
             Retrospective data is primarily stored in the European Union ({LEGAL_OPERATOR.databaseRegion}). Some
-            providers (for example Stripe for voluntary payments) may process data in the United States or other
+            providers (for example OpenAI, when a facilitator uses Auto-group) may process data in the United States or other
             countries. Where required, we rely on appropriate safeguards for international transfers.
           </p>
         </LegalSubsection>

@@ -30,7 +30,7 @@ export default function SecurityFaqsPage() {
       <LegalSection title="Do you have SOC 2 or ISO 27001 certification?">
         <p>
           {PRODUCT_NAME} is operated as an independent product. We do not currently publish a SOC 2 Type 2 or ISO 27001
-          certificate for {PRODUCT_NAME} itself. Our infrastructure providers (such as Supabase and Stripe) maintain their
+          certificate for {PRODUCT_NAME} itself. Our infrastructure providers (such as Supabase and OpenAI) maintain their
           own security programs and compliance documentation; contact us if you need help locating provider
           documentation for a vendor review.
         </p>
@@ -54,8 +54,7 @@ export default function SecurityFaqsPage() {
             "Participant display names and room membership",
             "Meeting content: cards, groups, votes, comments, reactions, action items",
             "Room settings: template, phase, facilitator controls, timers",
-            "Support tickets you submit from within a room (when enabled)",
-            "Limited payment confirmation metadata from Stripe for voluntary contributions (not full card numbers)"
+            "Support tickets you submit from within a room (when enabled)"
           ]}
         />
         <p>
@@ -87,8 +86,7 @@ export default function SecurityFaqsPage() {
         <LegalList
           items={[
             "Data in transit between your browser and our services is protected with HTTPS (TLS).",
-            "Database and backups are hosted with Supabase, which provides encryption at rest as part of its platform.",
-            "Payment card data for voluntary contributions is handled by Stripe using industry-standard security practices."
+            "Database and backups are hosted with Supabase, which provides encryption at rest as part of its platform."
           ]}
         />
       </LegalSection>

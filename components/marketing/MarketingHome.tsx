@@ -15,7 +15,7 @@ import {
 } from "@/lib/marketing/content";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { MarketingSiteFooter } from "@/components/marketing/MarketingSiteFooter";
-import { SupportCoffeeTrigger } from "@/components/marketing/SupportCoffeeTrigger";
+import { GithubButton, GithubLink } from "@/components/marketing/GithubLink";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -75,21 +75,7 @@ export function MarketingHome() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <BrandLogo href="/" theme="light" priority />
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
-            <a
-              href="https://github.com/Raph13009/retro"
-              target="_blank"
-              rel="noreferrer"
-              className="group hidden rounded-xl px-3 py-2 text-sm font-semibold text-[#3f5f4e] transition hover:bg-white/70 hover:text-[#2f7a57] md:inline-flex md:items-center md:gap-2"
-              aria-label="Contribute on GitHub"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
-                <path d="M12 .5C5.73.5.75 5.49.75 11.78c0 5.03 3.26 9.3 7.78 10.81.57.1.78-.25.78-.55 0-.27-.01-1.18-.02-2.14-3.17.69-3.84-1.35-3.84-1.35-.52-1.33-1.27-1.68-1.27-1.68-1.04-.71.08-.7.08-.7 1.14.08 1.75 1.17 1.75 1.17 1.02 1.74 2.67 1.24 3.32.95.1-.73.4-1.24.72-1.52-2.53-.29-5.19-1.27-5.19-5.64 0-1.25.45-2.27 1.17-3.07-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.14 1.17a10.9 10.9 0 0 1 5.71 0c2.18-1.48 3.14-1.17 3.14-1.17.62 1.58.23 2.75.11 3.04.73.8 1.17 1.82 1.17 3.07 0 4.38-2.67 5.35-5.21 5.64.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.65.79.55 4.51-1.51 7.77-5.78 7.77-10.81C23.25 5.49 18.27.5 12 .5z" />
-              </svg>
-              <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:max-w-[11rem] group-hover:opacity-100">
-                Contribute on GitHub
-              </span>
-            </a>
-            <SupportCoffeeTrigger variant="header" />
+            <GithubLink />
             <Link
               href="/templates"
               className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-[#3f5f4e] transition hover:bg-white/70 hover:text-[#2f7a57] sm:inline"
@@ -208,7 +194,7 @@ export function MarketingHome() {
           </ol>
         </section>
 
-        {/* SUPPORT */}
+        {/* OPEN SOURCE */}
         <section className="relative border-y border-[#B7F0D1]/35 bg-[#2f3c34]" aria-labelledby="support-heading">
           <div
             className="pointer-events-none absolute inset-0 opacity-85"
@@ -220,15 +206,15 @@ export function MarketingHome() {
           />
           <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-16">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#B7F0D1]">Support</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#B7F0D1]">Open source</p>
               <h2 id="support-heading" className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Keep paraboll online and shipping <span aria-hidden>☕</span>
+                Read the code, open an issue, ship a feature
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-7 text-[#e9f7ef]">
-                Love the product? Support development with a coffee and help us ship more features, faster.
+                The whole retro tool lives on GitHub. Ideas and pull requests are welcome.
               </p>
             </div>
-            <SupportCoffeeTrigger variant="section" className="shrink-0" />
+            <GithubButton className="shrink-0" />
           </div>
         </section>
 

@@ -76,15 +76,6 @@ export default function TermsOfServicePage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Voluntary payments">
-        <p>
-          We may offer optional voluntary payments (for example, &quot;buy me a coffee&quot; support) processed by
-          Stripe. Payment terms are presented at checkout by Stripe. We do not store full payment card numbers on our
-          servers. Unless otherwise stated on the payment page, contributions are voluntary and are not a subscription
-          to premium features.
-        </p>
-      </LegalSection>
-
       <LegalSection title="Termination">
         <p>
           We may suspend or terminate access to the Service, or remove content, if we reasonably believe You violated
