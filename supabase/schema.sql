@@ -167,8 +167,9 @@ create table if not exists public.action_items (
   constraint action_items_target_xor check (not (card_id is not null and group_id is not null))
 );
 
-create unique index if not exists action_items_card_id_uidx on public.action_items (card_id) where card_id is not null;
-create unique index if not exists action_items_group_id_uidx on public.action_items (group_id) where group_id is not null;
+-- Several action items may come from the same card or topic (see migration 20261204).
+create index if not exists action_items_card_id_idx on public.action_items (card_id) where card_id is not null;
+create index if not exists action_items_group_id_idx on public.action_items (group_id) where group_id is not null;
 
 create table if not exists public.keep_alive (
   id bigint generated always as identity primary key,

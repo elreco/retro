@@ -160,7 +160,12 @@ export function DiscussStage({
               Topic {shownIndex + 1} / {topics.length}
             </span>
           ) : null}
-          <LiveBadge isFacilitator={isFacilitator} isPeeking={isPeeking} onBackToLive={() => setPeekId(null)} />
+          <LiveBadge
+            isFacilitator={isFacilitator}
+            isPeeking={isPeeking}
+            hasLiveTopic={topics.some((topic) => topic.id === focusId)}
+            onBackToLive={() => setPeekId(null)}
+          />
         </div>
         <div className="flex items-center gap-2">
           <div className="hidden items-center -space-x-1.5 sm:flex" aria-label={`${onlineParticipants.length} online`}>
@@ -269,12 +274,31 @@ export function DiscussStage({
   );
 }
 
-function LiveBadge({ isFacilitator, isPeeking, onBackToLive }: { isFacilitator: boolean; isPeeking: boolean; onBackToLive: () => void }) {
+function LiveBadge({
+  isFacilitator,
+  isPeeking,
+  hasLiveTopic,
+  onBackToLive
+}: {
+  isFacilitator: boolean;
+  isPeeking: boolean;
+  hasLiveTopic: boolean;
+  onBackToLive: () => void;
+}) {
   if (isFacilitator) {
     return (
       <span className="flex items-center gap-1.5 rounded-full bg-[#e6f4ea] px-3 py-1 text-xs font-extrabold text-[#2f6b45]">
         <Radio className="h-3.5 w-3.5" />
         You lead · everyone sees this
+      </span>
+    );
+  }
+
+  if (!hasLiveTopic) {
+    return (
+      <span className="flex items-center gap-1.5 rounded-full bg-[#f6efdc] px-3 py-1 text-xs font-extrabold text-[#80632a]">
+        <Radio className="h-3.5 w-3.5" />
+        Waiting for the facilitator
       </span>
     );
   }

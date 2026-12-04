@@ -581,40 +581,56 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     };
   }, [participant, room?.id]);
 
+  // One presence channel per room, opened from the lobby so it knows which names are online.
+  // It is never recreated on join: the realtime client hands back a closing channel with the same topic.
+  const presenceChannelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
+  const [presenceReady, setPresenceReady] = useState(false);
+
   useEffect(() => {
-    if (!supabase || !room?.id || !participant) {
+    if (!supabase || !room?.id) {
       return;
     }
 
     const client = supabase;
-    const channel = client.channel(`retro-presence:${room.id}`, {
-      config: { presence: { key: participant.id } }
-    });
+    const channel = client.channel(`retro-presence:${room.id}`);
+    presenceChannelRef.current = channel;
 
     channel
       .on("presence", { event: "sync" }, () => {
-        const state = channel.presenceState();
-        const online = Object.values(state)
-          .flat()
-          .map((presence) => presence as unknown as PresenceParticipant);
-        setOnlineParticipants(online);
-      })
-      .subscribe(async (status) => {
-        if (status === "SUBSCRIBED") {
-          await channel.track({
-            participant_id: participant.id,
-            name: participant.name,
-            avatar_color: participant.avatar_color
-          });
-          await client.from("participants").update({ last_seen_at: new Date().toISOString() }).eq("id", participant.id);
+        const byParticipant = new Map<string, PresenceParticipant>();
+        for (const presence of Object.values(channel.presenceState()).flat()) {
+          const entry = presence as unknown as PresenceParticipant;
+          if (entry.participant_id) {
+            byParticipant.set(entry.participant_id, entry);
+          }
         }
+        setOnlineParticipants([...byParticipant.values()]);
+      })
+      .subscribe((status) => {
+        setPresenceReady(status === "SUBSCRIBED");
       });
 
     return () => {
-      void client.removeChannel(channel);
+      presenceChannelRef.current = null;
+      setPresenceReady(false);
       setOnlineParticipants([]);
+      void client.removeChannel(channel);
     };
-  }, [participant, room?.id]);
+  }, [room?.id]);
+
+  useEffect(() => {
+    const channel = presenceChannelRef.current;
+    if (!supabase || !channel || !presenceReady || !participant) {
+      return;
+    }
+
+    void channel.track({
+      participant_id: participant.id,
+      name: participant.name,
+      avatar_color: participant.avatar_color
+    });
+    void supabase.from("participants").update({ last_seen_at: new Date().toISOString() }).eq("id", participant.id);
+  }, [participant, presenceReady]);
 
   // Discuss is facilitator-led: the facilitator broadcasts the topic in focus and everyone follows it.
   const [discussFocusId, setDiscussFocusId] = useState<string | null>(null);
@@ -622,6 +638,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
   const discussChannelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
   const discussFocusRef = useRef<string | null>(null);
   const isCreatorRef = useRef(isCreator);
+  const timerEndWrittenRef = useRef<string | null>(null);
   discussFocusRef.current = discussFocusId;
   isCreatorRef.current = isCreator;
 
@@ -716,7 +733,11 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       const nextRemaining = getRemainingSeconds(room);
       setRemainingSeconds(nextRemaining);
 
-      if (timerEnded(room) && supabase) {
+      // Only the facilitator records the end, once per run: every client writing it made each
+      // client reload the whole room once per participant.
+      const runKey = `${room.id}:${room.timer_started_at}`;
+      if (isCreator && timerEnded(room) && supabase && timerEndWrittenRef.current !== runKey) {
+        timerEndWrittenRef.current = runKey;
         void supabase
           .from("rooms")
           .update({
@@ -730,7 +751,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [room]);
+  }, [isCreator, room]);
 
   useEffect(() => {
     if (!room || room.timer_status !== "running") {
@@ -806,11 +827,15 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       return;
     }
 
-    const alreadyTaken =
-      participants.some((row) => normalizeGuestName(row.name) === normalizeGuestName(trimmedName)) ||
-      lobbyClaims.some((name) => normalizeGuestName(name) === normalizeGuestName(trimmedName));
-    if (alreadyTaken) {
-      setError("That name is already taken in this room.");
+    // A name already in the room belongs to whoever joined with it. If that person is offline
+    // (new browser, cleared storage), joining with the same name brings them back as themselves.
+    const existingParticipant = participants.find((row) => normalizeGuestName(row.name) === normalizeGuestName(trimmedName));
+    const existingIsOnline = Boolean(
+      existingParticipant && onlineParticipants.some((presence) => presence.participant_id === existingParticipant.id)
+    );
+    const claimedInLobby = lobbyClaims.some((name) => normalizeGuestName(name) === normalizeGuestName(trimmedName));
+    if (existingIsOnline || claimedInLobby) {
+      setError("Someone with that name is already in the room.");
       return;
     }
 
@@ -827,21 +852,25 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     );
 
     try {
-      const { data, error: joinError } = await supabase
-        .from("participants")
-        .insert({
-          room_id: room.id,
-          name: trimmedName,
-          avatar_color: avatarColorForName(trimmedName)
-        })
-        .select("*")
-        .single();
+      let joinedParticipant: Participant;
+      if (existingParticipant) {
+        joinedParticipant = existingParticipant;
+      } else {
+        const { data, error: joinError } = await supabase
+          .from("participants")
+          .insert({
+            room_id: room.id,
+            name: trimmedName,
+            avatar_color: avatarColorForName(trimmedName)
+          })
+          .select("*")
+          .single();
 
-      if (joinError) {
-        throw joinError;
+        if (joinError) {
+          throw joinError;
+        }
+        joinedParticipant = data as Participant;
       }
-
-      const joinedParticipant = data as Participant;
       storeParticipant(roomSlug, joinedParticipant);
       setParticipant(joinedParticipant);
       setParticipants((current) =>
@@ -888,7 +917,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         message.toLowerCase().includes("duplicate") ||
         message.toLowerCase().includes("unique") ||
         message.includes("23505");
-      setError(looksLikeDuplicate ? "That name was just taken. Pick someone else." : message);
+      setError(looksLikeDuplicate ? "That name was just taken. Try joining again to come back as them, or pick another name." : message);
     } finally {
       joiningLockRef.current = false;
       setIsJoining(false);
@@ -2423,7 +2452,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
     };
     setActionItems((currentItems) => [...currentItems, optimisticItem]);
     await performMutation(async () => {
-      const { error: insertError } = await client.from("action_items").insert({
+      const row = {
         id: optimisticItem.id,
         room_id: roomId,
         card_id: optimisticItem.card_id,
@@ -2432,7 +2461,17 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
         status: "todo",
         notes: null,
         position: optimisticItem.position
-      });
+      };
+      const { error: insertError } = await client.from("action_items").insert(row);
+      if (insertError?.code === "23505" && (row.card_id || row.group_id)) {
+        // Databases without migration 20261204 allow one linked action per card/group:
+        // keep the extra action, unlinked, rather than losing it.
+        const { error: retryError } = await client.from("action_items").insert({ ...row, card_id: null, group_id: null });
+        if (retryError) {
+          throw retryError;
+        }
+        return;
+      }
       if (insertError) {
         throw insertError;
       }
@@ -2503,7 +2542,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
   if (!participant) {
     const claimingFacilitator = hasFacilitatorClaimForRoom(roomSlug, room.id) && !room.creator_participant_id;
     const takenNames = [
-      ...participants.map((row) => row.name),
+      ...onlineParticipants.map((presence) => presence.name),
       ...lobbyClaims
     ];
 
@@ -2564,7 +2603,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
           <p className="mt-3 text-sm leading-6 text-slate-600">
             {claimingFacilitator
               ? "Pick your name. You will become the meeting facilitator, then you can share the clean room URL with everyone else."
-              : "Pick a name or pseudonym. It is stored locally on this device and used for cards and comments."}
+              : "Pick a name or pseudonym. Already joined from another device? Use the same name to come back."}
           </p>
 
           {teammateMode ? (
