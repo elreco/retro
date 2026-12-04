@@ -19,9 +19,10 @@ export function ActionsColumn({ actionItems, cards, cardGroups, participants, on
   return (
     <section
       ref={setNodeRef}
+      data-slide
       className={cn(
-        "flex h-full min-h-0 flex-col rounded-[1.5rem] border border-[#cddfd2] bg-[#f1f7f2] p-4 transition",
-        "min-w-[260px] max-w-[460px] flex-1 basis-0 md:min-w-[290px]",
+        "flex h-full min-h-0 snap-start flex-col rounded-[1.5rem] border border-[#cddfd2] bg-[#f1f7f2] p-4 transition",
+        "min-w-[min(360px,calc(100vw-3rem))] max-w-[560px] flex-1 basis-0",
         isOver && "border-[#7fa189] bg-white ring-2 ring-[#cddfd2]/80"
       )}
     >

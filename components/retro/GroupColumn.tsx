@@ -72,10 +72,11 @@ export function GroupColumn({
   return (
     <section
       ref={setNodeRef}
+      data-slide
       className={cn(
-        "retro-column-surface flex h-full min-h-0 flex-col rounded-[1.5rem] p-4 transition",
-        // Share the width: 3-4 columns fit without scrolling, more scroll horizontally.
-        "min-w-[260px] max-w-[460px] flex-1 basis-0 md:min-w-[290px]",
+        "retro-column-surface flex h-full min-h-0 snap-start flex-col rounded-[1.5rem] p-4 transition",
+        // Columns grow to fill wide screens; past the minimum width the board becomes a slider.
+        "min-w-[min(360px,calc(100vw-3rem))] max-w-[560px] flex-1 basis-0",
         isOver && "border-[#8c83ad] bg-white ring-2 ring-[#d6d1e2]/80"
       )}
     >

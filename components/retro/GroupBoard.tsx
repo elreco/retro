@@ -11,14 +11,15 @@ import {
 } from "@dnd-kit/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { ActionItem, CardGroup, MeetingPhase, Participant, Reaction, RetroCard, RetroColumn } from "@/lib/retro/types";
 import { ActionsColumn } from "@/components/retro/ActionsColumn";
 import { HiddenReflectionMeta, HiddenReflectionSkeleton, shouldHideReflectionContent } from "@/components/retro/GhostReflection";
 import { GroupColumn } from "@/components/retro/GroupColumn";
 import { PersonAvatar } from "@/components/retro/PersonAvatar";
 import { useSidebarUi } from "@/components/retro/SidebarUiContext";
-import { useBoardHorizontalScrollPeek } from "@/components/retro/useBoardHorizontalScrollPeek";
+import { useBoardSlider } from "@/components/retro/useBoardSlider";
+import { columnAccent } from "@/lib/retro/templates";
 import { TROLL_DROP_ID, TROLL_PORTAL_ID, isTrollGroup } from "@/lib/retro/troll";
 import { cn } from "@/lib/utils";
 
@@ -126,12 +127,16 @@ export function GroupBoard({
   onMoveGroupToColumn
 }: GroupBoardProps) {
   const { collapsed: sidebarCollapsed } = useSidebarUi();
-  const { ref: boardScrollRef, thumbActive } = useBoardHorizontalScrollPeek();
   const [activeDrag, setActiveDrag] = useState<
     { kind: "card"; id: string } | { kind: "group"; id: string } | { kind: "action"; id: string } | null
   >(null);
   const [trollPortal, setTrollPortal] = useState<HTMLElement | null>(null);
   const orderedColumns = [...columns].sort((first, second) => first.sort_order - second.sort_order);
+  const slides = [
+    ...orderedColumns.map((column) => ({ id: column.id, label: column.title, bar: columnAccent(column.sort_order).bar })),
+    ...(phase === "discuss" ? [{ id: "actions", label: "Actions", bar: "bg-[#5f8f6b]" }] : [])
+  ];
+  const slider = useBoardSlider(slides.length);
   const actionCardIds = useMemo(
     () => new Set(actionItems.map((item) => item.card_id).filter((cardId): cardId is string => Boolean(cardId))),
     [actionItems]
@@ -297,12 +302,10 @@ export function GroupBoard({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <DndContext collisionDetection={collisionDetection} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
+        <div className="relative flex min-h-0 flex-1 flex-col">
         <div
-          ref={boardScrollRef}
-          className={cn(
-            "board-h-scroll flex h-full min-h-0 min-w-0 gap-4 overflow-x-auto overflow-y-hidden px-5 pb-3 sm:px-7 lg:px-10",
-            thumbActive && "board-h-scroll--thumb"
-          )}
+          ref={slider.ref}
+          className="scrollbar-hide relative flex h-full min-h-0 min-w-0 snap-x snap-proximity gap-4 overflow-x-auto overflow-y-hidden scroll-smooth scroll-px-5 px-5 pb-2 sm:scroll-px-7 sm:px-7 lg:scroll-px-10 lg:px-10"
         >
         {orderedColumns.map((column) => (
           <GroupColumn
@@ -338,6 +341,12 @@ export function GroupBoard({
           />
         ) : null}
       </div>
+        <SliderEdge side="left" visible={slider.canPrev} onClick={() => slider.page(-1)} />
+        <SliderEdge side="right" visible={slider.canNext} onClick={() => slider.page(1)} />
+        </div>
+        {slider.canPrev || slider.canNext ? (
+          <SliderPager slides={slides} visible={slider.visible} onSelect={slider.scrollToIndex} />
+        ) : null}
       {phase === "discuss" && trollPortal
         ? createPortal(
             <TrollDropZone cards={trollCards} participants={participants} />,
@@ -608,5 +617,62 @@ function GroupDragOverlay({ group, cardCount }: { group: CardGroup; cardCount: n
       </div>
       <p className="mt-3 text-xs font-bold text-[#625b84]">Topic group — drop on Actions, Troll, or a column</p>
     </div>
+  );
+}
+
+function SliderEdge({ side, visible, onClick }: { side: "left" | "right"; visible: boolean; onClick: () => void }) {
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-y-0 z-20 flex w-20 items-center transition-opacity duration-200",
+        side === "left" ? "left-0 justify-start bg-gradient-to-r pl-2 sm:pl-3" : "right-0 justify-end bg-gradient-to-l pr-2 sm:pr-3",
+        "from-[#f6f3ed] via-[#f6f3ed]/70 to-transparent",
+        visible ? "opacity-100" : "opacity-0"
+      )}
+      aria-hidden={!visible}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        tabIndex={visible ? 0 : -1}
+        className={cn(
+          "grid h-10 w-10 place-items-center rounded-full border border-[#ded8e8] bg-white text-[#4f4974] shadow-[0_6px_18px_-8px_rgba(49,46,78,0.35)] transition hover:scale-105 hover:bg-[#343052] hover:text-white",
+          visible ? "pointer-events-auto" : "pointer-events-none"
+        )}
+        aria-label={side === "left" ? "Previous columns" : "Next columns"}
+      >
+        <Icon className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+function SliderPager({
+  slides,
+  visible,
+  onSelect
+}: {
+  slides: { id: string; label: string; bar: string }[];
+  visible: number[];
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <nav aria-label="Columns" className="flex shrink-0 items-center justify-center gap-1.5 pb-1 pt-1">
+      {slides.map((slide, index) => {
+        const inView = visible.includes(index);
+        return (
+          <button
+            key={slide.id}
+            type="button"
+            onClick={() => onSelect(index)}
+            title={slide.label}
+            aria-label={`Go to ${slide.label}`}
+            aria-current={inView ? "true" : undefined}
+            className={cn("h-1.5 rounded-full transition-all duration-200", slide.bar, inView ? "w-7 opacity-100" : "w-3 opacity-30 hover:opacity-60")}
+          />
+        );
+      })}
+    </nav>
   );
 }

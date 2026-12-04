@@ -139,7 +139,7 @@ export function RoomLoadingSkeleton() {
           </div>
         </header>
         <div className="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden bg-transparent">
-          <div className="board-h-scroll flex h-full min-h-0 gap-6 overflow-x-auto bg-transparent pl-5 pr-5 pb-5 sm:pl-7 sm:pr-7 md:pb-6 lg:pl-10 lg:pr-10">
+          <div className="scrollbar-hide flex h-full min-h-0 gap-4 overflow-x-auto bg-transparent pl-5 pr-5 pb-5 sm:pl-7 sm:pr-7 md:pb-6 lg:pl-10 lg:pr-10">
             <BoardColumnSkeleton />
             <BoardColumnSkeleton />
             <BoardColumnSkeleton />

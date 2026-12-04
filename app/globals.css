@@ -173,37 +173,6 @@ button:disabled {
   background: transparent;
 }
 
-/* Horizontal board strip: a slim, always-visible track so overflowing columns are discoverable */
-.board-h-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(100, 92, 130, 0.22) transparent;
-}
-
-.board-h-scroll:hover,
-.board-h-scroll.board-h-scroll--thumb {
-  scrollbar-color: rgba(100, 92, 130, 0.45) transparent;
-}
-
-.board-h-scroll::-webkit-scrollbar {
-  height: 6px;
-}
-
-.board-h-scroll::-webkit-scrollbar-track {
-  margin-inline: 40px;
-  border-radius: 999px;
-  background: rgba(100, 92, 130, 0.06);
-}
-
-.board-h-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(100, 92, 130, 0.22);
-}
-
-.board-h-scroll:hover::-webkit-scrollbar-thumb,
-.board-h-scroll.board-h-scroll--thumb::-webkit-scrollbar-thumb {
-  background: rgba(100, 92, 130, 0.45);
-}
-
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
