@@ -31,6 +31,8 @@ type RetroLayoutProps = {
   onAutoGroup?: () => void;
   isAutoGrouping: boolean;
   onOpenDiscussStage?: () => void;
+  /** Facilitator only: return everyone to an earlier phase. */
+  onGoBackToPhase?: (phase: MeetingPhase) => void;
   /** Takes over the whole area next to the sidebar (phase header and bottom bar included). */
   stage?: ReactNode;
   children: ReactNode;
@@ -58,6 +60,7 @@ export function RetroLayout({
   onAutoGroup,
   isAutoGrouping,
   onOpenDiscussStage,
+  onGoBackToPhase,
   stage,
   children
 }: RetroLayoutProps) {
@@ -107,6 +110,7 @@ export function RetroLayout({
         onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
         onOpenSupport={onOpenSupport}
         onExitHome={onExitHome}
+        onGoBackToPhase={onGoBackToPhase}
       />
       <SidebarUiProvider collapsed={sidebarCollapsed}>
         {stage ? (
@@ -144,6 +148,7 @@ export function RetroLayout({
               onAutoGroup={onAutoGroup}
               isAutoGrouping={isAutoGrouping}
               onOpenDiscussStage={onOpenDiscussStage}
+              onGoBackToPhase={onGoBackToPhase}
             />
           </div>
           <RealtimeCursors

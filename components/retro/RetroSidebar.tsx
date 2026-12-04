@@ -15,6 +15,8 @@ type RetroSidebarProps = {
   onToggleCollapsed: () => void;
   onOpenSupport: () => void;
   onExitHome: () => void;
+  /** Facilitator only: completed steps become buttons that return everyone there. */
+  onGoBackToPhase?: (phase: MeetingPhase) => void;
 };
 
 type SidebarStepId = "joining" | "reflect" | "group" | "discuss" | "actions";
@@ -41,7 +43,17 @@ function labelClip(collapsed: boolean) {
   return collapsed ? "max-w-0 overflow-hidden opacity-0" : "max-w-[220px] opacity-100";
 }
 
-export function RetroSidebar({ room, participant, currentPhase, collapsed, isCompactScreen, onToggleCollapsed, onOpenSupport, onExitHome }: RetroSidebarProps) {
+export function RetroSidebar({
+  room,
+  participant,
+  currentPhase,
+  collapsed,
+  isCompactScreen,
+  onToggleCollapsed,
+  onOpenSupport,
+  onExitHome,
+  onGoBackToPhase
+}: RetroSidebarProps) {
   const [linkCopied, setLinkCopied] = useState(false);
   const activeStep: SidebarStepId = room.status === "waiting" ? "joining" : currentPhase;
   const currentIndex = SIDEBAR_STEPS.findIndex((step) => step.id === activeStep);
@@ -153,6 +165,8 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
               const complete = index < currentIndex;
               const state: StepState = complete ? "complete" : active ? "active" : "upcoming";
               const stepMainLabel = step.id === "discuss" && therapyDiscuss ? "Therapy session" : step.label;
+              const backTarget = complete && step.id !== "joining" && onGoBackToPhase ? (step.id as MeetingPhase) : null;
+              const StepElement = backTarget ? "button" : "div";
               return (
                 <li key={step.id} title={collapsed ? stepMainLabel : undefined} aria-current={active ? "step" : undefined} className={cn("relative", STEP_ROW)}>
                   {index < SIDEBAR_STEPS.length - 1 ? (
@@ -164,9 +178,13 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
                       )}
                     />
                   ) : null}
-                  <div
+                  <StepElement
+                    {...(backTarget
+                      ? { type: "button" as const, onClick: () => onGoBackToPhase?.(backTarget), title: `Go back to ${stepMainLabel}` }
+                      : {})}
                     className={cn(
                       "relative z-10 flex h-full min-h-[44px] w-full cursor-default items-center rounded-2xl text-left transition-colors",
+                      backTarget && "group/step cursor-pointer hover:bg-[#f1eef6]",
                       collapsed ? "justify-center gap-0 px-0 py-0" : "gap-3 px-2.5 py-1.5 justify-start",
                       !collapsed && active && "bg-[#343052] text-white shadow-[0_16px_34px_-24px_rgba(52,48,82,0.72)]",
                       collapsed &&
@@ -202,10 +220,21 @@ export function RetroSidebar({ room, participant, currentPhase, collapsed, isCom
                         {stepMainLabel}
                       </span>
                       <span className={cn("block truncate text-[11px] font-semibold leading-4", active ? "text-white/68" : "text-[#8a849d]")}>
-                        {active ? "Current phase" : complete ? "Completed" : step.status}
+                        {active ? "Current phase" : complete ? (
+                          backTarget ? (
+                            <>
+                              <span className="group-hover/step:hidden">Completed</span>
+                              <span className="hidden text-[#4f4974] group-hover/step:inline">← Go back here</span>
+                            </>
+                          ) : (
+                            "Completed"
+                          )
+                        ) : (
+                          step.status
+                        )}
                       </span>
                     </span>
-                  </div>
+                  </StepElement>
                 </li>
               );
             })}

@@ -36,7 +36,7 @@ import type {
   RetroColumn,
   Room
 } from "@/lib/retro/types";
-import { normalizePhase, normalizeRoomRow, toStoredPhase } from "@/lib/retro/types";
+import { MEETING_PHASES, normalizePhase, normalizeRoomRow, phaseLabel, toStoredPhase } from "@/lib/retro/types";
 import { reactionTargetsCard, reactionTargetsGroup } from "@/lib/retro/reaction-target";
 import type { AutoGroupCluster } from "@/lib/retro/auto-group";
 import { readLiveCursorsEnabled, writeLiveCursorsEnabled } from "@/lib/retro/live-cursors-preference";
@@ -1087,6 +1087,35 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       untagged.map((c) => client.from("cards").update({ origin_column_id: c.column_id }).eq("id", c.id))
     );
     setCards((prev) => prev.map((c) => (!c.origin_column_id ? { ...c, origin_column_id: c.column_id } : c)));
+  }
+
+  const BACK_TO_PHASE_TEXT: Record<MeetingPhase, string> = {
+    reflect: "Everyone returns to Reflect. Other people's cards are hidden again, and you need to start the timer so people can write.",
+    group: "Everyone returns to Group. Cards, groups and actions are kept.",
+    discuss: "Everyone returns to Discuss. Actions captured so far are kept.",
+    actions: ""
+  };
+
+  function goBackToPhase(target: MeetingPhase) {
+    if (!isCreator || !room || MEETING_PHASES.indexOf(target) >= MEETING_PHASES.indexOf(currentPhase)) {
+      return;
+    }
+
+    setConfirmRequest({
+      title: `Go back to ${phaseLabel(target)}?`,
+      text: BACK_TO_PHASE_TEXT[target],
+      confirmLabel: `Back to ${phaseLabel(target)}`,
+      onConfirm: async () => {
+        await updateRoom({
+          current_phase: toStoredPhase(target),
+          cards_revealed: target !== "reflect",
+          status: "active",
+          timer_status: "idle",
+          timer_started_at: null,
+          timer_paused_remaining_seconds: room.timer_duration_seconds
+        });
+      }
+    });
   }
 
   async function advancePhase() {
@@ -2695,6 +2724,7 @@ export function RetroApp({ roomSlug }: RetroAppProps) {
       onAutoGroup={isCreator && currentPhase === "group" ? () => void autoGroupCards() : undefined}
       isAutoGrouping={isAutoGrouping}
       onOpenDiscussStage={currentPhase === "discuss" && !discussStageOpen ? () => setDiscussStageOpen(true) : undefined}
+      onGoBackToPhase={isCreator && room.status !== "ended" ? goBackToPhase : undefined}
       stage={
         discussStageOpen && currentPhase === "discuss" ? (
         <DiscussStage

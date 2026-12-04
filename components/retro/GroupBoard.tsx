@@ -137,13 +137,16 @@ export function GroupBoard({
     ...(phase === "discuss" ? [{ id: "actions", label: "Actions", bar: "bg-[#5f8f6b]" }] : [])
   ];
   const slider = useBoardSlider(slides.length);
+  // In Discuss, cards turned into actions move to the Actions column. In earlier phases (e.g. after
+  // the facilitator goes back to Group) they stay on the board.
+  const actionItemsOnBoard = phase === "discuss" ? actionItems : [];
   const actionCardIds = useMemo(
-    () => new Set(actionItems.map((item) => item.card_id).filter((cardId): cardId is string => Boolean(cardId))),
-    [actionItems]
+    () => new Set(actionItemsOnBoard.map((item) => item.card_id).filter((cardId): cardId is string => Boolean(cardId))),
+    [actionItemsOnBoard]
   );
   const actionGroupIds = useMemo(
-    () => new Set(actionItems.map((item) => item.group_id).filter((groupId): groupId is string => Boolean(groupId))),
-    [actionItems]
+    () => new Set(actionItemsOnBoard.map((item) => item.group_id).filter((groupId): groupId is string => Boolean(groupId))),
+    [actionItemsOnBoard]
   );
   const trollGroup = groups.find(isTrollGroup);
   const trollCards = trollGroup ? cards.filter((card) => card.group_id === trollGroup.id) : [];

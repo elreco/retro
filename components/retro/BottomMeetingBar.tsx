@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Loader2, MousePointer2, Music2, Pause, Play, Sparkles, Square, Timer, UsersRound } from "lucide-react";
+import { ArrowLeft, Loader2, MousePointer2, Music2, Pause, Play, Sparkles, Square, Timer, UsersRound } from "lucide-react";
 import type { MeetingPhase, Participant, Room } from "@/lib/retro/types";
+import { MEETING_PHASES, phaseLabel } from "@/lib/retro/types";
 import { cn, formatTime } from "@/lib/utils";
 
 type BottomMeetingBarProps = {
@@ -20,6 +21,7 @@ type BottomMeetingBarProps = {
   onAutoGroup?: () => void;
   isAutoGrouping: boolean;
   onOpenDiscussStage?: () => void;
+  onGoBackToPhase?: (phase: MeetingPhase) => void;
 };
 
 const MUSIC_TRACKS = [
@@ -51,8 +53,11 @@ export function BottomMeetingBar({
   onExtendTimer,
   onAutoGroup,
   isAutoGrouping,
-  onOpenDiscussStage
+  onOpenDiscussStage,
+  onGoBackToPhase
 }: BottomMeetingBarProps) {
+  const previousPhase = MEETING_PHASES[MEETING_PHASES.indexOf(phase) - 1];
+
 
   return (
     <div className="pointer-events-none flex w-full min-w-0 justify-center px-2 sm:px-4">
@@ -61,6 +66,17 @@ export function BottomMeetingBar({
           "pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#ded8e8] bg-white/95 px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-[0_4px_16px_-8px_rgba(49,46,78,0.18)] backdrop-blur-xl sm:gap-2.5 sm:px-4"
         )}
       >
+        {onGoBackToPhase && previousPhase ? (
+          <button
+            type="button"
+            onClick={() => onGoBackToPhase(previousPhase)}
+            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-bold text-[#6d668f] transition hover:bg-[#f1eef6] hover:text-[#343052]"
+            title={`Go back to ${phaseLabel(previousPhase)}`}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">{phaseLabel(previousPhase)}</span>
+          </button>
+        ) : null}
         <MusicPicker />
         {phase === "reflect" || phase === "group" ? (
           <TimerPicker
