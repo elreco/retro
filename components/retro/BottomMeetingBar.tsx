@@ -58,7 +58,7 @@ export function BottomMeetingBar({
     <div className="pointer-events-none flex w-full min-w-0 justify-center px-2 sm:px-4">
       <div
         className={cn(
-          "pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-[2rem] border border-[#ded8e8]/80 bg-white/92 px-3 py-2 text-sm font-semibold text-slate-700 shadow-[0_18px_50px_-36px_rgba(49,46,78,0.3)] backdrop-blur-2xl sm:gap-3 sm:px-5 sm:py-2.5"
+          "pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#ded8e8] bg-white/95 px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-[0_4px_16px_-8px_rgba(49,46,78,0.18)] backdrop-blur-xl sm:gap-2.5 sm:px-4"
         )}
       >
         <MusicPicker />

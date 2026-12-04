@@ -30,14 +30,14 @@ export function PhaseHeader({
   const phaseTitle = therapyDiscuss ? "Therapy session" : phaseLabel(phase);
 
   return (
-    <header className="flex flex-col gap-5 pb-5 pt-2 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:pb-6 sm:pt-4 md:pt-2">
-      <div className="min-w-0 flex-1 pr-2">
+    <header className="flex items-center justify-between gap-4 pb-4">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1 pr-2">
         <div className="block">
           <SplitText
             key={`phase-title-${phase}-${therapyDiscuss ? "therapy" : "normal"}`}
             tag="h2"
             text={phaseTitle}
-            className="text-3xl font-bold tracking-[-0.05em] text-slate-950 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.05]"
+            className="text-2xl font-bold tracking-[-0.04em] text-slate-950 sm:text-[1.75rem] sm:leading-tight"
             delay={95}
             duration={1.35}
             splitType="chars"
@@ -48,11 +48,11 @@ export function PhaseHeader({
             rootMargin="0px"
           />
         </div>
-        <div className="mt-2 block">
+        <div className="block min-w-0">
           <SplitText
             key={`phase-subtitle-${phase}`}
             text={SUBTITLES[phase]}
-            className="text-base font-medium leading-relaxed text-slate-500 sm:text-lg"
+            className="text-sm font-medium leading-snug text-slate-500"
             delay={140}
             duration={1}
             splitType="words"
@@ -64,7 +64,7 @@ export function PhaseHeader({
           />
         </div>
       </div>
-      <div className="order-first flex shrink-0 flex-col items-end gap-3 sm:order-none sm:self-start">
+      <div className="flex shrink-0 items-center">
         <ParticipantAvatars participants={participants} onlineParticipants={onlineParticipants} />
       </div>
     </header>

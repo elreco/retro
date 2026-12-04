@@ -20,9 +20,8 @@ export function ActionsColumn({ actionItems, cards, cardGroups, participants, on
     <section
       ref={setNodeRef}
       className={cn(
-        "flex h-full min-h-0 shrink-0 flex-col rounded-[2rem] border border-[#cddfd2]/90 bg-[#eef5ef]/90 p-5 shadow-[0_22px_58px_-36px_rgba(63,104,75,0.28)] ring-1 ring-white/70 backdrop-blur-xl transition",
-        "w-[min(360px,calc(100vw-1.5rem))] min-w-[280px] max-md:min-w-[260px]",
-        "md:w-[380px] md:min-w-[340px] md:max-w-[380px]",
+        "flex h-full min-h-0 flex-col rounded-[1.5rem] border border-[#cddfd2] bg-[#f1f7f2] p-4 transition",
+        "min-w-[260px] max-w-[460px] flex-1 basis-0 md:min-w-[290px]",
         isOver && "border-[#7fa189] bg-white ring-2 ring-[#cddfd2]/80"
       )}
     >

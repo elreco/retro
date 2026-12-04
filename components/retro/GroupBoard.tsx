@@ -300,7 +300,7 @@ export function GroupBoard({
         <div
           ref={boardScrollRef}
           className={cn(
-            "board-h-scroll flex h-full min-h-0 min-w-0 gap-5 overflow-x-auto overflow-y-hidden pl-5 pr-5 pb-5 sm:pl-7 sm:pr-7 md:gap-6 md:pb-6 lg:pl-10 lg:pr-10",
+            "board-h-scroll flex h-full min-h-0 min-w-0 gap-4 overflow-x-auto overflow-y-hidden px-5 pb-3 sm:px-7 lg:px-10",
             thumbActive && "board-h-scroll--thumb"
           )}
         >

@@ -73,13 +73,13 @@ export function GroupColumn({
     <section
       ref={setNodeRef}
       className={cn(
-        "retro-column-surface flex h-full min-h-0 shrink-0 flex-col rounded-[2rem] p-5 backdrop-blur-xl transition",
-        "w-[min(360px,calc(100vw-1.5rem))] min-w-[280px] max-md:min-w-[260px]",
-        "md:w-[380px] md:min-w-[340px] md:max-w-[380px]",
+        "retro-column-surface flex h-full min-h-0 flex-col rounded-[1.5rem] p-4 transition",
+        // Share the width: 3-4 columns fit without scrolling, more scroll horizontally.
+        "min-w-[260px] max-w-[460px] flex-1 basis-0 md:min-w-[290px]",
         isOver && "border-[#8c83ad] bg-white ring-2 ring-[#d6d1e2]/80"
       )}
     >
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className={cn("h-3 w-3 rounded-full", columnAccent(column.sort_order).bar)} />
           <h2 className="text-lg font-extrabold tracking-[-0.03em] text-neutral-950">{column.title}</h2>
@@ -161,8 +161,8 @@ export function GroupColumn({
             ))}
 
           {groups.length === 0 && columnCards.length === 0 ? (
-            <div className="retro-drop-zone grid min-h-48 place-items-center rounded-[1.5rem] p-5 text-center text-sm font-bold text-[#625b84]">
-              {canAddCards ? "No reflections yet" : "Drop a card here to create a group"}
+            <div className="retro-drop-zone grid min-h-28 place-items-center rounded-2xl p-5 text-center text-sm font-semibold text-[#8a84a3]">
+              {phase === "group" ? "Drop a card here" : canAddCards ? "No cards yet. Be the first!" : "Cards appear here once the retro starts"}
             </div>
           ) : null}
         </div>

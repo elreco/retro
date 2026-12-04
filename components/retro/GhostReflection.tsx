@@ -1,30 +1,35 @@
+import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type HiddenReflectionSkeletonProps = {
   compact?: boolean;
 };
 
-/** Placeholder body while another participant is still writing (reflect phase). */
+/**
+ * Body of a card another participant already wrote during Reflect: shown face-down
+ * (static blurred lines, no shimmer) so it never reads as "still loading".
+ */
 export function HiddenReflectionSkeleton({ compact = false }: HiddenReflectionSkeletonProps) {
   return (
-    <div
-      className={cn("space-y-2", compact ? "min-h-[4.25rem] py-0.5" : "min-h-[4.75rem]")}
-      aria-hidden
-    >
-      <span className={cn("skeleton-shimmer block rounded-md", compact ? "h-2 w-[94%]" : "h-2.5 w-[92%]")} />
-      <span className={cn("skeleton-shimmer block rounded-md", compact ? "h-2 w-[72%]" : "h-2.5 w-[78%]")} />
-      {!compact ? <span className="skeleton-shimmer block h-2.5 w-[46%] rounded-md" /> : null}
+    <div className={cn("space-y-1.5", compact ? "py-0.5" : "py-1")} aria-label="Card written, hidden until the cards are revealed">
+      <span className={cn("block rounded-full bg-[#ebe7f2]", compact ? "h-2 w-[88%]" : "h-2 w-[90%]")} />
+      <span className={cn("block rounded-full bg-[#ebe7f2]", compact ? "h-2 w-[64%]" : "h-2 w-[70%]")} />
     </div>
   );
 }
 
-/** Avatar + label placeholders in card footers during hidden-writing state. */
+/** Footer for a face-down card: says the card exists without revealing its author. */
 export function HiddenReflectionMeta({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center gap-2" aria-hidden>
-      <span className={cn("skeleton-shimmer shrink-0 rounded-full", compact ? "h-4 w-4" : "h-5 w-5")} />
-      <span className={cn("skeleton-shimmer rounded-md", compact ? "h-2.5 w-12" : "h-3 w-16")} />
-    </div>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full bg-[#f1eef6] font-bold text-[#6d668f]",
+        compact ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]"
+      )}
+    >
+      <Lock className={compact ? "h-2.5 w-2.5" : "h-3 w-3"} aria-hidden />
+      Written · revealed in Group
+    </span>
   );
 }
 
