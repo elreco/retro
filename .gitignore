@@ -11,3 +11,6 @@ yarn-debug.log*
 .netlify
 *.tsbuildinfo
 test.json
+
+# Supabase CLI local state (project link)
+supabase/.temp/
